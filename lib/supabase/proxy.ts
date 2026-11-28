@@ -6,8 +6,8 @@ import type { Database } from "@/types/database";
 const PUBLIC_PATHS = ["/login"];
 
 /**
- * Refreshes the Supabase session cookie on every request and performs an
- * optimistic auth redirect. Real authorization still happens in the data
+ * Refreshes the Supabase session cookie on every request and performs the
+ * auth and role redirects. Real authorization still happens in the data
  * layer (RLS) and in requireUser/requireManager.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
@@ -40,5 +40,15 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
   if (!signedIn && !isPublic) return redirectTo("/login");
   if (signedIn && isPublic) return redirectTo("/");
+
+  // Role-based redirects happen here, as real HTTP redirects. Doing them while the
+  // page streams makes React report a failed Suspense boundary before the browser moves on.
+  const isHome = pathname === "/";
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (signedIn && (isHome || isAdmin)) {
+    const { data: user } = await supabase.from("users").select("role").eq("id", data!.claims.sub).maybeSingle();
+    if (user && isHome) return redirectTo(user.role === "manager" ? "/admin" : "/customers");
+    if (user && user.role !== "manager") return redirectTo("/customers");
+  }
   return response;
 }

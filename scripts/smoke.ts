@@ -362,12 +362,12 @@ async function main() {
   }
   const blocked = await get("/admin", salesperson);
   expect("salesperson is redirected away from /admin",
-    blocked.status === 307 || blocked.body.includes("NEXT_REDIRECT;replace;/customers"), `status ${blocked.status}`);
+    blocked.status === 307 && blocked.location.endsWith("/customers"), `status ${blocked.status}`);
   expect("salesperson nav hides the admin section", !(await get("/customers", salesperson)).body.includes("Dealership Admin"));
   expect("manager nav shows the admin section", (await get("/customers", manager)).body.includes("Dealership Admin"));
 
   const home = await get("/", manager);
-  expect("manager home redirects to /admin", home.status === 307 || home.body.includes("/admin"));
+  expect("manager home redirects to /admin", home.status === 307 && home.location.endsWith("/admin"), `status ${home.status}`);
   expect("signed-in user is redirected away from /login", (await get("/login", manager)).status === 307);
 
   const unauthApi = await fetch(`${BASE_URL}/api/notifications`, { method: "PATCH" });
