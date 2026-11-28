@@ -34,7 +34,7 @@ export const vehicles: SeedVehicle[] = scraped.map((vehicle) => {
     year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim,
     bodyType: vehicle.bodyType, drivetrain: vehicle.drivetrain, fuelType: vehicle.fuelType,
     transmission: vehicle.transmission, engine: vehicle.engine,
-    mileage: vehicle.mileage, price: vehicle.price, color: vehicle.color,
+    mileage: vehicle.mileage, price: vehicle.price, color: vehicle.color, imageUrl: vehicle.imageUrl,
     features: [],
     description: describe(vehicle),
     daysInInventory: Math.round(MIN_DAYS + rank * (MAX_DAYS - MIN_DAYS)),

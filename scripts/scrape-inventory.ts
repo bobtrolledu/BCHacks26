@@ -4,8 +4,9 @@
  *
  * Only pages the site's robots.txt allows are read: the sitemap, then one
  * public record per vehicle, one request at a time with a pause between them.
- * Only facts are kept (year, make, model, trim, specs, mileage, price). Photos
- * and the dealership's written descriptions are not copied.
+ * Only facts are kept (year, make, model, trim, specs, mileage, price), plus
+ * the address of each listing's main photo. The photos themselves and the
+ * dealership's written descriptions are not copied.
  *
  * Run with: npm run scrape:inventory   (then: npm run seed)
  */
@@ -74,6 +75,13 @@ function bodyTypeFor(listed: string, model: string, trim: string): string | null
   return known === "coupe" && /convertible|cabriolet|spider|spyder|roadster/i.test(trim) ? "convertible" : known;
 }
 
+/** The listing's main photo. Only the address is kept; the picture itself stays on the dealership's site. */
+function imageUrlFrom(body: string): string | null {
+  const url = body.match(/"og:image"\s*:\s*"([^"]+)"/)?.[1]?.replace(/\\\//g, "/");
+  // "/main/f/" is the listing-card size, about a quarter of the weight of the full-size "/main/l/".
+  return url?.startsWith(`${SITE}/imagetag/`) ? url.replace("/main/l/", "/main/f/") : null;
+}
+
 /** Reads one vehicle record, or says why it cannot be used as a car in the demo inventory. */
 function parseVehicle(id: string, body: string): { vehicle: ScrapedVehicle } | { skipped: string } {
   const field = (name: string) => decode(body.match(new RegExp(`"${name}"\\s*:\\s*"([^"]*)"`))?.[1] ?? "");
@@ -107,8 +115,36 @@ function parseVehicle(id: string, body: string): { vehicle: ScrapedVehicle } | {
       engine,
       mileage, price,
       color: field("color"),
+      imageUrl: imageUrlFrom(body),
     },
   };
+}
+
+/**
+ * Listings without photos yet all point at the same "photos coming soon"
+ * picture. Real photos differ in size, so any size shared by several vehicles
+ * is that placeholder and is dropped; the app then shows its own neutral tile.
+ */
+async function dropPlaceholderPhotos(vehicles: ScrapedVehicle[]): Promise<void> {
+  const sizes = new Map<string, string>();
+  for (const vehicle of vehicles) {
+    if (!vehicle.imageUrl) continue;
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS / 4));
+    const response = await fetch(vehicle.imageUrl, { method: "HEAD", headers: { "User-Agent": USER_AGENT } }).catch(() => null);
+    const size = response?.ok ? response.headers.get("content-length") : null;
+    if (size) sizes.set(vehicle.sourceId, size);
+    else vehicle.imageUrl = null;
+  }
+  const counts = new Map<string, number>();
+  for (const size of sizes.values()) counts.set(size, (counts.get(size) ?? 0) + 1);
+  let dropped = 0;
+  for (const vehicle of vehicles) {
+    if (vehicle.imageUrl && (counts.get(sizes.get(vehicle.sourceId) ?? "") ?? 0) > 1) {
+      vehicle.imageUrl = null;
+      dropped += 1;
+    }
+  }
+  console.log(`Photos: ${vehicles.filter((vehicle) => vehicle.imageUrl).length} kept, ${dropped} placeholders dropped.`);
 }
 
 async function main() {
@@ -128,6 +164,7 @@ async function main() {
     }
   }
 
+  await dropPlaceholderPhotos(vehicles);
   vehicles.sort((a, b) => a.make.localeCompare(b.make) || a.model.localeCompare(b.model) || a.year - b.year || a.sourceId.localeCompare(b.sourceId));
   writeFileSync(OUTPUT, `${JSON.stringify({ source: `${SITE}/used-vehicles/`, capturedOn: new Date().toISOString().slice(0, 10), vehicles }, null, 2)}\n`);
   console.log(`Saved ${vehicles.length} vehicles to ${path.relative(process.cwd(), OUTPUT)}.`);

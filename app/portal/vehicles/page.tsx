@@ -42,7 +42,7 @@ async function Vehicles({ searchParams }: { searchParams: Promise<SearchParams> 
             vehicle={{
               id: vehicle.id, title: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, trim: vehicle.trim, price: vehicle.price,
               mileage: vehicle.mileage, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain,
-              isNew: (daysSince(vehicle.acquired_at) ?? Infinity) <= NEW_ARRIVAL_DAYS,
+              isNew: (daysSince(vehicle.acquired_at) ?? Infinity) <= NEW_ARRIVAL_DAYS, imageUrl: vehicle.image_url,
             }}
           />
         ))}

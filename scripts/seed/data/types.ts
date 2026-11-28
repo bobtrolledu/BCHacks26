@@ -54,6 +54,7 @@ export interface SeedVehicle {
   mileage: number;
   price: number;
   color: string;
+  imageUrl: string | null;
   features: string[];
   description: string;
   daysInInventory: number;
@@ -84,4 +85,6 @@ export interface ScrapedVehicle {
   mileage: number;
   price: number;
   color: string;
+  /** Address of the listing's main photo on the source site, when it has one. */
+  imageUrl: string | null;
 }

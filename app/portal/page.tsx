@@ -42,7 +42,7 @@ async function Matches() {
           vehicle={{
             id: match.vehicle.id, title: match.vehicle.label, trim: match.vehicle.trim, price: match.vehicle.price,
             mileage: match.vehicle.mileage, bodyType: match.vehicle.bodyType, drivetrain: match.vehicle.drivetrain,
-            isNew: (daysSince(match.vehicle.acquiredAt) ?? Infinity) <= NEW_ARRIVAL_DAYS,
+            isNew: (daysSince(match.vehicle.acquiredAt) ?? Infinity) <= NEW_ARRIVAL_DAYS, imageUrl: match.vehicle.imageUrl,
           }}
         />
       ))}

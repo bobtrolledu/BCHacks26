@@ -1121,6 +1121,7 @@ export type Database = {
           features: string[]
           fuel_type: string
           id: string
+          image_url: string | null
           make: string
           mileage: number
           model: string
@@ -1146,6 +1147,7 @@ export type Database = {
           features?: string[]
           fuel_type: string
           id?: string
+          image_url?: string | null
           make: string
           mileage?: number
           model: string
@@ -1171,6 +1173,7 @@ export type Database = {
           features?: string[]
           fuel_type?: string
           id?: string
+          image_url?: string | null
           make?: string
           mileage?: number
           model?: string

@@ -24,6 +24,7 @@ export interface MatchRecord {
     bodyType: string;
     drivetrain: string;
     acquiredAt: string;
+    imageUrl: string | null;
   };
   result: MatchScore;
 }
@@ -70,7 +71,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
 
   let vehicleQuery = db
     .from("vehicles")
-    .select("id, year, make, model, trim, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, acquired_at")
+    .select("id, year, make, model, trim, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, acquired_at, image_url")
     .eq("status", "available");
   if (scope.vehicleId) vehicleQuery = vehicleQuery.eq("id", scope.vehicleId);
   if (scope.dealershipId) vehicleQuery = vehicleQuery.eq("dealership_id", scope.dealershipId);
@@ -135,7 +136,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
         },
         vehicle: {
           id: vehicle.id, label: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, trim: vehicle.trim, price: vehicle.price,
-          mileage: vehicle.mileage, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain, acquiredAt: vehicle.acquired_at,
+          mileage: vehicle.mileage, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain, acquiredAt: vehicle.acquired_at, imageUrl: vehicle.image_url,
         },
         result,
       });

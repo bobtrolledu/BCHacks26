@@ -27,7 +27,7 @@ The app has two sides, and each is kept deliberately small.
 - **All vehicles**: everything for sale, with two filters.
 - **I'm interested**: one button per vehicle. It creates a priority task and a notification for staff and marks the opportunity as interested. Nothing is sent to anyone outside the dealership.
 
-**Inventory data.** The demo inventory is real: 68 vehicles captured from the public listing of August Luxury Motorcars (Kelowna, BC) by `npm run scrape:inventory`. Only facts are kept (year, make, model, trim, specs, mileage, price); photos and the dealership's descriptions are not copied. The customers, conversations and the dealership name in the demo are invented. Two fields are not published by the listing and are filled in: days on the lot is estimated from listing order, and equipment lists are empty.
+**Inventory data.** The demo inventory is real: 68 vehicles captured from the public listing of August Luxury Motorcars (Kelowna, BC) by `npm run scrape:inventory`. Only facts are kept (year, make, model, trim, specs, mileage, price), plus the address of each listing's main photo. The customer portal shows those photos by loading them straight from August's website; the pictures are not copied into this repo or re-served by the app, and the dealership's descriptions are not used. The customers, conversations and the dealership name in the demo are invented. Two fields are not published by the listing and are filled in: days on the lot is estimated from listing order, and equipment lists are empty.
 
 The interface has a light and a dark theme (toggle in the top-right corner).
 
@@ -198,5 +198,6 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 - **Portal sign-up does not verify the email address.** The account is created immediately so the demo needs no mail service. A real deployment should require email confirmation and rate-limit the sign-up form.
 - An existing customer cannot claim their record through sign-up; a dealership has to create the login for them (the seed does this for one demo customer). There is no staff screen for it yet.
 - The portal form replaces only the customer's own earlier portal answers. Preferences staff recorded from other conversations stay until a newer statement contradicts them.
+- **Vehicle photos belong to August Luxury Motorcars** and carry their watermark. They are linked, not copied, which is fine for a demo; a public deployment needs the dealership's permission or its own photos. If a listing is removed from their site its photo stops loading. Three listings had no photos yet and show a plain tile.
 - Days on the lot in the demo inventory are estimates, and vehicles have no equipment lists, so feature preferences are never credited in matching.
 - The saved-alerts feature was removed; the `customer_alerts` table remains in the schema but nothing uses it.

@@ -85,7 +85,7 @@ async function main() {
       year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim,
       body_type: vehicle.bodyType, drivetrain: vehicle.drivetrain, fuel_type: vehicle.fuelType,
       transmission: vehicle.transmission, engine: vehicle.engine, mileage: vehicle.mileage, price: vehicle.price,
-      exterior_color: vehicle.color, features: vehicle.features, description: vehicle.description,
+      exterior_color: vehicle.color, image_url: vehicle.imageUrl, features: vehicle.features, description: vehicle.description,
       status: vehicle.status ?? "available", acquired_at: daysAgo(vehicle.daysInInventory, 9),
     };
   });
