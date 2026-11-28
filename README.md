@@ -86,6 +86,7 @@ lib/supabase/   Supabase clients: browser, server (session), admin (service role
 lib/ai/         OpenAI wrapper, prompts, extraction validation, embeddings, profile summaries
 lib/search/     Hybrid customer search: structured filters + vectors + keywords, with a rule-based fallback
 lib/matching/   Deterministic matching engine: normalization, weights, scoring, explanations, opportunity saving
+lib/insights/   Proactive insights, demand gaps, manager questions and saved insights
 lib/db/         Typed query helpers for pages
 lib/profile/    Deterministic customer-profile aggregation from stored preferences
 scripts/        Seed data and database checks

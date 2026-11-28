@@ -198,6 +198,58 @@ async function matchingChecks(manager: string, salesperson: string) {
   expect("test vehicles removed", removed.data?.length === 2);
 }
 
+/** Dashboard KPIs against direct database counts, plus insight questions and saved insights. */
+async function adminChecks(manager: string, salesperson: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const demo = "00000000-0000-4000-8000-000000000001";
+  const head = { count: "exact" as const, head: true };
+  const [customers, dormant, vehicles, uncontacted] = await Promise.all([
+    admin.from("customers").select("*", head).eq("dealership_id", demo),
+    admin.from("customers").select("*", head).eq("dealership_id", demo).eq("status", "dormant"),
+    admin.from("vehicles").select("*", head).eq("dealership_id", demo).eq("status", "available"),
+    admin.from("opportunities").select("*", head).eq("dealership_id", demo).eq("status", "new"),
+  ]);
+  const dashboard = (await get("/admin", manager)).body.replace(/<[^>]+>/g, "|");
+  const kpi = (label: string) => Number(dashboard.match(new RegExp(`${label}\\|+(\\d+)`))?.[1]);
+  expect("dashboard: total customers matches the database", kpi("Total customers") === customers.count, `${kpi("Total customers")} vs ${customers.count}`);
+  expect("dashboard: dormant customers matches the database", kpi("Dormant customers") === dormant.count, `${kpi("Dormant customers")} vs ${dormant.count}`);
+  expect("dashboard: vehicles in inventory matches the database", kpi("Vehicles in inventory") === vehicles.count, `${kpi("Vehicles in inventory")} vs ${vehicles.count}`);
+  expect("dashboard: uncontacted opportunities matches the database", kpi("Uncontacted opportunities") === uncontacted.count, `${kpi("Uncontacted opportunities")} vs ${uncontacted.count}`);
+  expect("dashboard shows attention list and insights", dashboard.includes("Leads requiring attention") && dashboard.includes("Inventory demand gap"));
+
+  const insightsPage = await get("/admin/insights", manager);
+  expect("insights page: demand gap is computed for AWD SUVs", /\d+ customers are looking for AWD\/4WD SUVs, but only \d+ (is|are) in stock/.test(insightsPage.body));
+  expect("insights page: aging-inventory insight names real customers", insightsPage.body.includes("Customers matching aging inventory") && insightsPage.body.includes("Aisha Rahman"));
+  expect("analytics page renders charts", (await get("/admin/analytics", manager)).body.includes("Demand vs. supply by vehicle type"));
+
+  type Insight = { result: { count: number; summary: string; suggestedAction: string; customers: { name: string; bestMatch: { label: string } | null }[]; vehicles: { label: string }[]; evidence: { quote: string }[] } };
+  const ask = async (query: string) => (await send("/api/insights/query", "POST", manager, { query })).json as unknown as Insight;
+
+  const porsche = await ask("Find customers interested in Porsche 911s who never purchased");
+  expect("insight: Porsche 911 question returns structured customers, vehicles, evidence and an action",
+    porsche.result.customers.some((customer) => customer.name === "Marcus Lindqvist" && customer.bestMatch?.label.includes("911")) &&
+    porsche.result.vehicles.length > 0 && porsche.result.evidence.length > 0 && porsche.result.suggestedAction.length > 10);
+  const suvs = await ask("Find customers who were looking for AWD SUVs");
+  expect("insight: AWD SUV question counts the demand-gap customers", suvs.result.count >= 8, `${suvs.result.count}`);
+  const dormantMatches = await ask("Find dormant customers who match current inventory");
+  expect("insight: dormant customers matching inventory includes James and Aisha, all with a match",
+    ["James Miller", "Aisha Rahman"].every((name) => dormantMatches.result.customers.some((customer) => customer.name === name)) &&
+    dormantMatches.result.customers.every((customer) => customer.bestMatch !== null));
+  const postponed = await ask("Identify customers who postponed purchases");
+  expect("insight: postponed purchases finds Marcus", postponed.result.customers.some((customer) => customer.name === "Marcus Lindqvist"));
+  const demand = await ask("Find vehicles with the highest potential customer demand");
+  expect("insight: highest-demand question ranks vehicles", demand.result.vehicles.length >= 3 && /\d+ matching customers?/.test(JSON.stringify(demand.result.vehicles[0])));
+
+  expect("salesperson cannot use manager insights", (await send("/api/insights/query", "POST", salesperson, { query: "AWD SUVs" })).status === 403);
+  const saved = await send("/api/insights", "POST", manager, { query: "Find customers interested in Porsche 911s", frequency: "weekly" });
+  expect("insight can be saved as recurring", saved.status === 201);
+  expect("saved insight is listed", (await get("/admin/insights", manager)).body.includes("Find customers interested in Porsche 911s"));
+  expect("saved insight can be re-run", (await send(`/api/insights/${saved.json?.id}/run`, "POST", manager)).json?.count === 2);
+  expect("saved insight schedule can change", (await send(`/api/insights/${saved.json?.id}`, "PATCH", manager, { frequency: "daily" })).status === 200);
+  expect("saved insight can be deleted", (await send(`/api/insights/${saved.json?.id}`, "DELETE", manager)).status === 200);
+}
+
 const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/alerts", "/customers/matches"];
 const ADMIN_ROUTES = ["/admin", "/admin/insights", "/admin/leads", "/admin/inventory", "/admin/automations", "/admin/analytics"];
 
@@ -234,6 +286,7 @@ async function main() {
   await customerIntelligenceChecks(manager);
   await searchChecks(manager);
   await matchingChecks(manager, salesperson);
+  await adminChecks(manager, salesperson);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);
