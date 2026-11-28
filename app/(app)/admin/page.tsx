@@ -13,7 +13,7 @@ import { formatRelative } from "@/lib/format";
 import { ATTENTION_DAYS } from "@/lib/insights/proactive";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Today" };
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>;
@@ -31,11 +31,11 @@ async function Dashboard() {
         />
         <StatCard
           label="Uncontacted opportunities" value={counts.uncontactedOpportunities} icon={BellRing}
-          hint="Matched to a vehicle, nobody has reached out" href="/customers/matches?status=new" action="Open matches"
+          hint="Matched to a vehicle, nobody has reached out" href="/customers/matches?status=new" action="Open follow-ups"
         />
         <StatCard
           label="Dormant customers" value={counts.dormantCustomers} icon={Moon}
-          hint="Went quiet without buying" href="/customers?status=dormant" action="Open customers"
+          hint="Went quiet without buying" href="/customers?stage=dormant" action="Open customers"
         />
         <StatCard
           label="Aging vehicles" value={counts.agingVehicles} icon={Car}
@@ -107,7 +107,7 @@ async function Dashboard() {
 export default function AdminPage() {
   return (
     <>
-      <PageHeader title="Overview" description="What needs action today. Each number opens the page where you deal with it; trends are in Analytics." />
+      <PageHeader title="Today" description="What needs action today. Each number opens the page where you deal with it." />
       <Suspense fallback={<><CardGridSkeleton cards={4} /><TableSkeleton /></>}>
         <Dashboard />
       </Suspense>

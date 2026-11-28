@@ -14,7 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AGING_DAYS, VEHICLE_PAGE_SIZE, listVehicles, vehicleFiltersSchema } from "@/lib/db/vehicles";
 import { daysSince, formatMoney, formatNumber } from "@/lib/format";
-import { BODY_TYPES } from "@/lib/matching/normalize";
 import { computeMatches } from "@/lib/matching/run";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,11 +43,8 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
             <TableRow>
               <TableHead>Vehicle</TableHead>
               <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Mileage</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Engine</TableHead>
-              <TableHead>Days in inventory</TableHead>
-              <TableHead>Potential buyers</TableHead>
+              <TableHead>Days on lot</TableHead>
+              <TableHead>Buyers</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -61,21 +57,11 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
                   <TableCell className="max-w-xs whitespace-normal">
                     <p className="font-medium">{label} <span className="font-normal text-muted-foreground">{vehicle.trim}</span></p>
                     <p className="text-xs text-muted-foreground">
-                      {vehicle.stock_number ? `Stock ${vehicle.stock_number} · ` : ""}{vehicle.exterior_color ?? "Colour not recorded"}
+                      {vehicle.body_type === "suv" ? "SUV" : vehicle.body_type.charAt(0).toUpperCase() + vehicle.body_type.slice(1)} · {vehicle.drivetrain} · {formatNumber(vehicle.mileage)} km
+                      {vehicle.stock_number ? ` · Stock ${vehicle.stock_number}` : ""}
                     </p>
-                    {vehicle.features.length > 0 && (
-                      <p className="mt-1 text-xs text-muted-foreground" title={vehicle.description ?? undefined}>
-                        {vehicle.features.slice(0, 4).join(", ")}{vehicle.features.length > 4 ? ` +${vehicle.features.length - 4} more` : ""}
-                      </p>
-                    )}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{formatMoney(vehicle.price)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(vehicle.mileage)} km</TableCell>
-                  <TableCell>
-                    {vehicle.body_type === "suv" ? "SUV" : vehicle.body_type.charAt(0).toUpperCase() + vehicle.body_type.slice(1)} · {vehicle.drivetrain}
-                    <p className="text-xs text-muted-foreground">{vehicle.fuel_type}</p>
-                  </TableCell>
-                  <TableCell className="max-w-40 whitespace-normal text-xs">{vehicle.engine ?? "—"}</TableCell>
                   <TableCell>
                     <span className="tabular-nums">{days}</span>
                     {vehicle.status === "available" && days >= AGING_DAYS && (
@@ -104,7 +90,7 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
     <>
       <PageHeader
         title="Inventory"
-        description="What is on the lot, oldest first. Open a vehicle's buyers to see which customers it suits."
+        description="What is on the lot, oldest first. Open “Buyers” on a vehicle to see which customers it suits."
         actions={
           <div className="flex gap-2">
             <CsvImportDialog
@@ -121,10 +107,6 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Suspense fallback={null}>
           <SearchFilter placeholder="Search make, model or stock number" />
-          <SelectFilter param="status" label="Status" options={[
-            { value: "available", label: "Available" }, { value: "pending", label: "Pending" }, { value: "sold", label: "Sold" },
-          ]} />
-          <SelectFilter param="body" label="Body type" options={BODY_TYPES.map((type) => ({ value: type, label: type === "suv" ? "SUV" : type.charAt(0).toUpperCase() + type.slice(1) }))} />
           <SelectFilter param="age" label="Age" options={[
             { value: "aging", label: `Aging (${AGING_DAYS}+ days)` }, { value: "fresh", label: `Under ${AGING_DAYS} days` },
           ]} />

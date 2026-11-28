@@ -17,6 +17,7 @@
     "process:all": "tsx --conditions=react-server scripts/process-all.ts",
     "eval:extraction": "tsx --conditions=react-server scripts/eval-extraction.ts",
     "test:e2e": "npm run seed && npm run smoke && npm run seed",
+    "scrape:inventory": "tsx --conditions=react-server scripts/scrape-inventory.ts",
     "check:ai": "tsx --conditions=react-server scripts/check-ai.ts"
   },
   "dependencies": {

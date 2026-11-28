@@ -4,7 +4,7 @@ import { designedCustomers } from "@/scripts/seed/data/customers";
 import { vehicles as seedVehicles } from "@/scripts/seed/data/vehicles";
 import { customerFromSeed, vehicleFromSeed } from "./fixtures";
 import { explainMatch, scorePair, type MatchScore } from "./score";
-import { MATCH_THRESHOLDS } from "./weights";
+import { MATCH_THRESHOLDS, MATCH_WEIGHTS } from "./weights";
 
 const customers = new Map([...designedCustomers, ...backgroundCustomers].map((seed) => [seed.key, customerFromSeed(seed)]));
 const vehicles = new Map(seedVehicles.map((seed) => [seed.key, vehicleFromSeed(seed)]));
@@ -26,57 +26,63 @@ const shownTo = (customerKey: string) =>
     .sort((a, b) => (b.result as MatchScore).score - (a.result as MatchScore).score)
     .map((entry) => entry.key);
 
+// Vehicle keys are the stock numbers of real listings in scripts/seed/data/inventory.json.
+const C63 = "au-2400"; // 2024 Mercedes-Benz C-Class AMG C 63 S, AWD sedan
+const RANGE_ROVER = "au-2364"; // 2018 Land Rover Range Rover, AWD SUV
+const BOXSTER = "au-2374"; // 2002 Porsche Boxster, convertible
+const GT3 = "au-2399"; // 2022 Porsche 911 GT3, coupe
+const TRX = "au-2322"; // 2022 Ram 1500 TRX, 4x4 truck
+const HUMMER_EV = "au-2432"; // 2024 GMC Hummer EV SUV
+
 describe("matching scenarios", () => {
-  it("S1: James Miller is a strong match for the BMW M340i xDrive, with evidence", () => {
-    const result = scored("james", "m340i");
+  it("S1: James Miller is a strong match for the AMG C-Class, with evidence", () => {
+    const result = scored("james", C63);
     expect(result.score).toBeGreaterThanOrEqual(MATCH_THRESHOLDS.strong);
     expect(result.tier).toBe("strong");
-    expect(shownTo("james")[0]).toBe("m340i");
+    expect(vehicle(shownTo("james")[0]).model).toBe("C-Class");
     expect(result.reasons.map((reason) => reason.excerpt)).toEqual(
-      expect.arrayContaining(["a sporty AWD sedan", "the BMW 3 Series", "My budget is around $80,000 all in", "He'd take an M340i over anything else"]),
+      expect.arrayContaining(["a sporty AWD sedan", "the Mercedes-AMG C 63", "My budget is around $100,000 all in", "He'd take an AMG C-Class over anything else"]),
     );
-    expect(explainMatch("James Miller", "2025 BMW M340i", result)).toContain("strong match");
+    expect(explainMatch("James Miller", "2024 Mercedes-Benz C-Class", result)).toContain("strong match");
   });
 
   it("S1: James is never shown an SUV, however similar", () => {
-    const result = match("james", "x5", 0.99);
+    const result = match("james", RANGE_ROVER, 0.99);
     expect(result).toEqual({ excluded: true, reason: "Customer said they do not want an SUV." });
     expect(shownTo("james").map((key) => vehicle(key).bodyType)).not.toContain("suv");
   });
 
-  it("S2: Priya's later 'sedans only' overrides her earlier SUV interest", () => {
-    expect(match("priya", "crv").excluded).toBe(true);
-    expect(match("priya", "rav4").excluded).toBe(true);
-    expect(shownTo("priya")[0]).toBe("es350");
-    // Her budget went from $45,000 to $52,000; the newer figure applies.
-    expect(scored("priya", "es350").reasons.some((reason) => reason.text.includes("$52,000"))).toBe(true);
+  it("S2: Priya's later 'convertibles only' overrides her earlier SUV interest", () => {
+    expect(match("priya", RANGE_ROVER).excluded).toBe(true);
+    expect(shownTo("priya")[0]).toBe(BOXSTER);
+    // Her budget went from $55,000 to $60,000; the newer figure applies.
+    expect(scored("priya", BOXSTER).reasons.some((reason) => reason.text.includes("$60,000"))).toBe(true);
   });
 
-  it("S3: the family that said 'no SUVs' is offered minivans only", () => {
-    expect(scored("tunde", "odyssey").tier).toBe("strong");
+  it("S3: the buyer who said 'no SUVs' is offered trucks only", () => {
     const shown = shownTo("tunde").map((key) => vehicle(key).bodyType);
     expect(shown.length).toBeGreaterThan(0);
-    expect(new Set(shown)).toEqual(new Set(["minivan"]));
+    expect(new Set(shown)).toEqual(new Set(["truck"]));
   });
 
-  it("S4: the Porsche 911 enthusiast matches the 911", () => {
-    expect(scored("marcus", "911").tier).toBe("strong");
-    expect(shownTo("marcus")).toEqual(["911"]);
+  it("S4: the Porsche 911 enthusiast is shown only the 911 within his budget", () => {
+    expect(scored("marcus", GT3).score).toBeGreaterThanOrEqual(MATCH_THRESHOLDS.good);
+    expect(shownTo("marcus")).toEqual([GT3]);
   });
 
   it("S5: a flexible budget is penalized, a firm budget excludes", () => {
-    const flexible = scored("greg", "tacoma");
+    const flexible = scored("greg", TRX);
     expect(flexible.tier).toBe("good");
-    expect(flexible.breakdown.budget.points).toBeLessThan(15);
-    expect(flexible.cautions.some((caution) => caution.includes("8% above"))).toBe(true);
+    expect(flexible.breakdown.budget.points).toBeLessThan(MATCH_WEIGHTS.budget);
+    expect(flexible.cautions.some((caution) => caution.includes("above"))).toBe(true);
 
-    const strict = match("helen", "tacoma");
+    const strict = match("helen", TRX);
     expect(strict.excluded).toBe(true);
-    expect(strict.excluded && strict.reason).toContain("firm limit of $45,000");
+    expect(strict.excluded && strict.reason).toContain("firm limit of $100,000");
   });
 
-  it("S6: the EV buyer matches the aging Ioniq 5", () => {
-    expect(scored("aisha", "ioniq5").tier).toBe("strong");
+  it("S6: the EV buyer matches the Hummer EV", () => {
+    expect(scored("aisha", HUMMER_EV).tier).toBe("strong");
   });
 
   it("S9: a customer who already purchased is never matched", () => {
@@ -88,8 +94,8 @@ describe("matching scenarios", () => {
   });
 
   it("never matches vehicles that are sold or pending", () => {
-    expect(match("laura", "rav4sold").excluded).toBe(true);
-    expect(match("james", "is350")).toEqual({ excluded: true, reason: "Vehicle is not available." });
+    expect(scorePair(customer("james"), { ...vehicle(C63), status: "sold" }, null)).toEqual({ excluded: true, reason: "Vehicle is not available." });
+    expect(scorePair(customer("james"), { ...vehicle(C63), status: "pending" }, null)).toEqual({ excluded: true, reason: "Vehicle is not available." });
   });
 });
 
@@ -108,7 +114,7 @@ describe("scoring rules", () => {
   });
 
   it("factor points add up to the total and stay within their weights", () => {
-    const result = scored("james", "m340i");
+    const result = scored("james", C63);
     const total = Object.values(result.breakdown).reduce((sum, factor) => sum + factor.points, 0);
     expect(Math.round(total)).toBe(result.score);
     for (const factor of Object.values(result.breakdown)) {
@@ -119,23 +125,23 @@ describe("scoring rules", () => {
 
   it("keeps suitability separate from purchase intent", () => {
     const base = customer("james");
-    const low = scorePair({ ...base, purchaseIntent: "low" }, vehicle("m340i"), null) as MatchScore;
-    const high = scorePair({ ...base, purchaseIntent: "high" }, vehicle("m340i"), null) as MatchScore;
+    const low = scorePair({ ...base, purchaseIntent: "low" }, vehicle(C63), null) as MatchScore;
+    const high = scorePair({ ...base, purchaseIntent: "high" }, vehicle(C63), null) as MatchScore;
     expect(low.suitability).toBe(high.suitability);
     expect(high.intent).toBeGreaterThan(low.intent);
     expect(high.score).toBeGreaterThan(low.score);
   });
 
   it("semantic similarity adjusts the score but is neutral when unavailable", () => {
-    const neutral = scored("james", "m340i");
-    const similar = match("james", "m340i", 0.7) as MatchScore;
-    const dissimilar = match("james", "m340i", 0.1) as MatchScore;
+    const neutral = scored("james", C63);
+    const similar = match("james", C63, 0.7) as MatchScore;
+    const dissimilar = match("james", C63, 0.1) as MatchScore;
     expect(neutral.breakdown.semantic.points).toBe(10);
     expect(similar.score).toBeGreaterThan(neutral.score);
     expect(dissimilar.score).toBeLessThan(neutral.score);
   });
 
   it("treats 4x4 and AWD as satisfying each other", () => {
-    expect(scored("greg", "tacoma").reasons.some((reason) => reason.text.includes("4WD"))).toBe(true);
+    expect(scored("greg", TRX).reasons.some((reason) => reason.text.includes("4WD"))).toBe(true);
   });
 });

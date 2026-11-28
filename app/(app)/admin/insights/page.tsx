@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { BarChart, CHART_PRIMARY, CHART_SECONDARY } from "@/components/charts/bar-chart";
 import { PageHeader } from "@/components/layout/page-header";
 import { InsightDetails } from "@/components/insights/insight-details";
 import { InsightQueryPanel } from "@/components/insights/insight-query-panel";
 import { SavedInsightActions } from "@/components/insights/saved-insight-actions";
 import { CardGridSkeleton, TableSkeleton } from "@/components/shared/skeletons";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatRelative } from "@/lib/format";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getTrendData } from "@/lib/db/dashboard";
+import { formatRelative, humanize } from "@/lib/format";
 import { generateProactiveInsights } from "@/lib/insights/proactive";
 import type { InsightResult } from "@/lib/insights/types";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Insights" };
-
-const CATEGORY_LABELS: Record<InsightResult["category"], string> = {
-  opportunity: "Opportunity", attention: "Attention", inventory: "Inventory", query: "Saved question",
-};
 
 async function ProactiveInsights() {
   const insights = await generateProactiveInsights(await createClient());
@@ -25,10 +22,7 @@ async function ProactiveInsights() {
       {insights.map((insight) => (
         <Card key={insight.title}>
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="text-base">{insight.title}</CardTitle>
-              <Badge variant="outline">{CATEGORY_LABELS[insight.category]}</Badge>
-            </div>
+            <CardTitle className="text-base">{insight.title}</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-4xl font-semibold tabular-nums">{insight.count}</p>
@@ -44,6 +38,35 @@ async function ProactiveInsights() {
           </CardContent>
         </Card>
       ))}
+    </div>
+  );
+}
+
+async function Trends() {
+  const data = await getTrendData(await createClient());
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>What customers want against what is in stock</CardTitle>
+          <CardDescription>Customers who asked for each type, next to vehicles available now.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <BarChart
+            data={data.demandVsSupply.map((row) => ({ label: row.bodyType === "suv" ? "SUV" : humanize(row.bodyType), wanted: row.wanted, inStock: row.inStock }))}
+            series={[{ key: "wanted", label: "Customers asking", color: CHART_PRIMARY }, { key: "inStock", label: "In stock", color: CHART_SECONDARY }]}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>How long stock has been on the lot</CardTitle>
+          <CardDescription>Available vehicles by days on the lot.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <BarChart data={data.aging} series={[{ key: "vehicles", label: "Vehicles", color: CHART_PRIMARY }]} />
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -91,7 +114,7 @@ export default function InsightsPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="AI insights"
+        title="Insights"
         description="Ask a question about your customers and inventory, or start from an opportunity found for you. Every answer lists its evidence."
       />
       <section aria-labelledby="proactive-heading" className="-mt-6">
@@ -101,6 +124,12 @@ export default function InsightsPage() {
         </Suspense>
       </section>
       <InsightQueryPanel />
+      <section aria-labelledby="trends-heading">
+        <h2 id="trends-heading" className="mb-3 text-sm font-medium text-muted-foreground">Trends</h2>
+        <Suspense fallback={<CardGridSkeleton cards={2} />}>
+          <Trends />
+        </Suspense>
+      </section>
       <section aria-labelledby="saved-heading">
         <h2 id="saved-heading" className="mb-3 text-sm font-medium text-muted-foreground">Saved insights</h2>
         <Suspense fallback={<TableSkeleton rows={2} />}>

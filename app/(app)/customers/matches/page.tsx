@@ -16,11 +16,13 @@ import { listSalespeople } from "@/lib/db/customers";
 import { formatMoney, formatRelative } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Matches" };
+export const metadata: Metadata = { title: "Follow-ups" };
 
 const PAGE_SIZE = 15;
+const OPEN_STATUSES = ["new", "contacted", "interested"] as const;
 const filtersSchema = z.object({
-  status: z.enum(["new", "contacted", "interested", "dismissed", "won", "lost"]).optional().catch(undefined),
+  // "open" is the default view: everything still worth a call.
+  status: z.enum(["open", "new", "contacted", "interested", "dismissed", "won", "lost"]).catch("open"),
   assigned: z.uuid().optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1),
 });
@@ -32,8 +34,8 @@ async function Filters() {
   const salespeople = await listSalespeople(supabase);
   return (
     <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-      <SelectFilter param="status" label="Status" options={[
-        { value: "new", label: "New" }, { value: "contacted", label: "Contacted" }, { value: "interested", label: "Interested" },
+      <SelectFilter param="status" label="Showing" allLabel="open" options={[
+        { value: "new", label: "Not contacted yet" }, { value: "contacted", label: "Contacted" }, { value: "interested", label: "Interested" },
         { value: "won", label: "Won" }, { value: "lost", label: "Lost" }, { value: "dismissed", label: "Dismissed" },
       ]} />
       <SelectFilter param="assigned" label="Salesperson" options={salespeople.map((user) => ({ value: user.id, label: user.full_name }))} />
@@ -53,7 +55,7 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
       "id, score, status, reasons, customers(id, first_name, last_name, last_contacted_at), vehicles(year, make, model, trim, price), users(full_name)",
       { count: "exact" },
     );
-  if (filters.status) query = query.eq("status", filters.status);
+  query = filters.status === "open" ? query.in("status", OPEN_STATUSES) : query.eq("status", filters.status);
   if (filters.assigned) query = query.eq("assigned_user_id", filters.assigned);
 
   const from = (filters.page - 1) * PAGE_SIZE;
@@ -67,8 +69,8 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
     return (
       <EmptyState
         icon={Link2}
-        title="No matches found"
-        description="Matches appear when a customer's stated preferences fit a vehicle in inventory."
+        title="Nothing to follow up"
+        description="Follow-ups appear when a customer's stated preferences fit a vehicle in stock."
       />
     );
   }
@@ -80,11 +82,8 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
           <TableHeader>
             <TableRow>
               <TableHead>Customer</TableHead>
-              <TableHead>Recommended vehicle</TableHead>
-              <TableHead>Score</TableHead>
-              <TableHead>Why it matches</TableHead>
-              <TableHead>Last contact</TableHead>
-              <TableHead>Salesperson</TableHead>
+              <TableHead>Vehicle</TableHead>
+              <TableHead>Why it fits</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -95,6 +94,9 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
                   <Link href={`/customers/${opportunity.customers.id}`} className="font-medium hover:underline">
                     {opportunity.customers.first_name} {opportunity.customers.last_name}
                   </Link>
+                  <p className="text-xs text-muted-foreground">
+                    Last contact {formatRelative(opportunity.customers.last_contacted_at).toLowerCase()} · {opportunity.users?.full_name ?? "Unassigned"}
+                  </p>
                 </TableCell>
                 <TableCell>
                   <p className="font-medium">
@@ -104,19 +106,14 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
                     {opportunity.vehicles.trim} · {formatMoney(opportunity.vehicles.price)}
                   </p>
                 </TableCell>
-                <TableCell><ScoreBadge score={opportunity.score} /></TableCell>
-                <TableCell className="max-w-sm whitespace-normal">
-                  <ul className="list-disc space-y-0.5 pl-4 text-xs">
-                    {opportunity.reasons.slice(0, 3).map((reason) => <li key={reason}>{reason}</li>)}
-                  </ul>
-                  {opportunity.reasons.length > 3 && (
-                    <Link href={`/customers/${opportunity.customers.id}`} className="mt-1 inline-block text-xs underline">
-                      {opportunity.reasons.length - 3} more with evidence
-                    </Link>
-                  )}
+                <TableCell className="max-w-md whitespace-normal">
+                  <div className="flex items-start gap-3">
+                    <ScoreBadge score={opportunity.score} />
+                    <ul className="list-disc space-y-0.5 pl-4 text-xs">
+                      {opportunity.reasons.slice(0, 2).map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                  </div>
                 </TableCell>
-                <TableCell>{formatRelative(opportunity.customers.last_contacted_at)}</TableCell>
-                <TableCell>{opportunity.users?.full_name ?? "Unassigned"}</TableCell>
                 <TableCell><OpportunityStatusSelect opportunityId={opportunity.id} status={opportunity.status} /></TableCell>
               </TableRow>
             ))}
@@ -132,8 +129,8 @@ export default function MatchesPage({ searchParams }: PageProps<"/customers/matc
   return (
     <>
       <PageHeader
-        title="Vehicle matches"
-        description="Your follow-up list. Each row is a customer who fits a vehicle in stock, with the reasons; contact them and update the status."
+        title="Follow-ups"
+        description="Who to contact, about which vehicle, and why. Best fit first. Update the status once you have reached out."
         actions={<FindMatchesButton />}
       />
       <Suspense fallback={<TableSkeleton rows={1} />}>

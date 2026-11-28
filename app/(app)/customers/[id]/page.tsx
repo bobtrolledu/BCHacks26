@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, Car, Mail, MessageSquare, Phone, StickyNote, type LucideIcon } from "lucide-react";
+import { LeadStageSelect } from "@/components/admin/lead-stage-select";
 import { CreateOpportunityButton } from "@/components/customers/create-opportunity-button";
 import { LogConversationDialog } from "@/components/customers/log-conversation-dialog";
 import { PreferenceChip } from "@/components/customers/preference-chip";
@@ -52,24 +53,25 @@ function OpenTasks({ customer }: { customer: CustomerDetail }) {
   );
 }
 
+/** The few facts needed before picking up the phone: how to reach them, who owns them, and where they stand. */
 function Overview({ customer }: { customer: CustomerDetail }) {
   const profile = customer.customer_profiles;
+  const name = `${customer.first_name} ${customer.last_name}`;
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Overview</CardTitle>
-      </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Fact label="Email">{customer.email ?? "—"}</Fact>
-          <Fact label="Phone">{customer.phone ?? "—"}</Fact>
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <Fact label="Contact">
+            {customer.email ?? "No email"}
+            <span className="block text-muted-foreground">{customer.phone ?? "No phone"}</span>
+          </Fact>
           <Fact label="Salesperson">{customer.users?.full_name ?? "Unassigned"}</Fact>
-          <Fact label="Status"><StatusBadge value={customer.status} /></Fact>
-          <Fact label="Purchase intent"><StatusBadge value={profile?.purchase_intent} /></Fact>
-          <Fact label="Lead stage"><StatusBadge value={customer.lead_status} /></Fact>
-          <Fact label="Last interaction">{formatRelative(customer.last_contacted_at)}</Fact>
-          <Fact label="Expected timeline">{profile?.purchase_timeline ?? "Not stated"}</Fact>
-          <Fact label="Direct contact consent">{customer.contact_consent ? "Recorded" : "Not recorded"}</Fact>
+          <Fact label="Last contact">{formatRelative(customer.last_contacted_at)}</Fact>
+          <Fact label="Ready to buy">
+            <StatusBadge value={profile?.purchase_intent} />
+            {profile?.purchase_timeline && <span className="ml-2 text-muted-foreground">{profile.purchase_timeline}</span>}
+          </Fact>
+          <Fact label="Stage"><LeadStageSelect customerId={customer.id} stage={customer.lead_status} customerName={name} /></Fact>
         </dl>
       </CardContent>
     </Card>

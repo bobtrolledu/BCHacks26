@@ -1,6 +1,6 @@
 # Deadstock demo script
 
-A repeatable five-minute walkthrough. Everything runs on the seeded demo data, with no outside systems.
+A repeatable five-minute walkthrough. Everything runs on the seeded demo data. The vehicles are real listings; the customers and conversations are invented.
 
 ## Before you present
 
@@ -17,21 +17,23 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data, w
    ```
 
 3. Optional, if the OpenAI account has credits: run `npm run check:ai`, then `npm run process:all`. This replaces the hand-written demo preferences with AI-extracted ones and enables search by meaning. The demo works without it.
-4. Run the search in step 2 once beforehand so the first live run is fast.
+4. Keep a second browser (or a private window) ready for the customer side.
 
 ## The walkthrough
 
 | # | Where | What to do | What to say |
 |---|-------|------------|-------------|
-| 1 | **Admin → Overview** | Point at the four action cards, then "Leads requiring attention" and "Best opportunities to contact". | "This is the manager's to-do list, computed live: buyers nobody has called, matches nobody has contacted, and vehicles that have sat for months. Each card opens the page where you deal with it." |
-| 2 | **Admin → Insights** | Click the first example: *"Find customers who wanted an AWD performance sedan under $80,000 but never purchased"*. | "A manager asks in plain English. The answer is structured: who, which vehicle, the evidence, and what to do next." Point at "Understood as". |
-| 3 | Result list | Click **James Miller**. | "James emailed three months ago. Nobody followed up because we had nothing for him." |
-| 4 | **James's profile** | Click the **AWD** or **BMW** preference chip to show the quote. Scroll to the original email in the timeline. | "Every preference links back to his own words. The original message is never altered." |
-| 5 | Same page, **Vehicle recommendations** | Show the BMW M340i xDrive score, the reasons and the quoted evidence. | "The M340i arrived three days ago. The match is scored by plain code, not the AI, and every reason cites evidence. He said no SUVs, so he will never be shown one." |
-| 6 | Same page | Point at the opportunity status, or open **Customer Intelligence → Matches** and change a status. | "It's now an opportunity assigned to Maya, his salesperson." |
-| 7 | **Admin → Inventory** | Find the Hyundai Ioniq 5 (97 days, "Aging"). Click its **buyers** button. | "Aging stock, and here is a customer who asked for exactly this car." |
-| 8 | **Admin → Automations** | Click **Run now** on *Dormant lead recovery*. Show the run history. Click it again. | "Follow-up tasks for every dormant customer. Run it twice and it creates nothing new. Nothing is ever sent to a customer without a salesperson." |
-| 9 | Optional: **Inventory → Add vehicle** | Add a 2024 Audi S4, sedan, AWD, gas, $71,000. Open the bell as Maya, or check run history. | "A new vehicle arrives and the matching customers are found automatically." |
+| 1 | **Today** | Point at the four cards, then the two lists. | "This is the manager's to-do list, computed live: buyers nobody has called, matches nobody has contacted, vehicles that have sat too long. Each card opens the page where you deal with it." |
+| 2 | **Follow-ups** | Point at the first rows. | "This is what a salesperson opens every morning: who to call, about which car, and why." |
+| 3 | **Customers → James Miller** | Click the **AWD** or **Mercedes-Benz** preference chip to show the quote. Scroll to the original email. | "James emailed three months ago. Nothing fit, and he was forgotten. Every preference links back to his own words, and the original message is never altered." |
+| 4 | Same page, **Vehicle recommendations** | Show the Mercedes-AMG C 63 score, the reasons and the quoted evidence. | "The match is scored by plain code, not the AI, and every reason cites evidence. He said no SUVs, so he will never be shown one." |
+| 5 | **Customer side** (second browser) | Open `/signup`, create an account, tick two or three answers on **What I want**, save. Tap **I'm interested** on a vehicle. | "Customers can also tell us directly. One short form, then the cars that fit them. One button to raise their hand." |
+| 6 | Back in the staff app, **Customers** | Show the new customer at the top; open them to show the portal message and the priority task. Open the bell. | "That sign-up is already a lead, with what they want in their own words and a task for the team. Nothing was sent to anyone automatically." |
+| 7 | **Inventory** | Filter to aging. Click **Buyers** on a vehicle. | "Aging stock, and the customers who asked for exactly this." |
+| 8 | **Insights** | Click the first example question. | "A manager asks in plain English. The answer is structured: who, which vehicle, the evidence, and what to do next." |
+| 9 | Account menu → **Automations** | Click **Run now** on *Dormant lead recovery* twice. | "Follow-up tasks for every dormant customer. Run it twice and it creates nothing new." |
+
+A ready-made customer login also exists: `james@deadstock.demo`, same password, linked to James Miller.
 
 ## Closing line
 
@@ -39,8 +41,9 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data, w
 
 ## Other things worth showing if asked
 
-- **Contradictions:** Priya Shah first wanted an SUV, then said "only sedans now". Her profile shows the change under "Changed over time", and she is only matched to sedans.
-- **Budget rules:** Greg Novak ("could stretch a bit") is shown the $48,500 Tacoma with a warning. Helen Brandt ("hard limit") is not shown it at all.
+- **Contradictions:** Priya Shah first wanted an SUV, then said "only convertibles now". Her profile shows the change under "Changed over time", and she is only matched to convertibles.
+- **Budget rules:** Greg Novak ("could stretch a bit") is shown the $106,990 Ram TRX with a warning. Helen Brandt ("hard limit" of $100,000) is not shown it at all.
 - **Nothing invented:** Ben Carter said he was "just browsing". His profile has no preferences and he is never matched.
 - **Tenant isolation:** `npm run verify:db` signs in as a second dealership and proves it cannot see or change this one's data.
-- **Roles:** sign in as `maya@deadstock.demo`. The admin workspace is hidden and blocked.
+- **Roles:** sign in as `maya@deadstock.demo`. She sees two pages, Follow-ups and Customers. A customer login sees only the portal.
+- **Real inventory:** `npm run scrape:inventory` re-captures the public listing; `scripts/seed/data/inventory.json` shows exactly what was kept.

@@ -28,7 +28,7 @@ export function OpportunityStatusSelect({ opportunityId, status }: { opportunity
 
   return (
     <Select value={status} onValueChange={update} disabled={pending}>
-      <SelectTrigger size="sm" className="w-36" aria-label="Opportunity status"><SelectValue /></SelectTrigger>
+      <SelectTrigger size="sm" className="w-36" aria-label="Opportunity status"><SelectValue>{humanize(status)}</SelectValue></SelectTrigger>
       <SelectContent>
         {STATUSES.map((value) => (
           <SelectItem key={value} value={value}>{humanize(value)}</SelectItem>

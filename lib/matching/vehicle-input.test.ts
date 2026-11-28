@@ -23,7 +23,7 @@ describe("toVehicleRow", () => {
 
   it("rejects impossible values at validation", () => {
     expect(vehicleInputSchema.safeParse({ ...base, price: "-5" }).success).toBe(false);
-    expect(vehicleInputSchema.safeParse({ ...base, year: "1900" }).success).toBe(false);
+    expect(vehicleInputSchema.safeParse({ ...base, year: "1899" }).success).toBe(false);
     expect(vehicleInputSchema.safeParse({ ...base, make: "" }).success).toBe(false);
   });
 });

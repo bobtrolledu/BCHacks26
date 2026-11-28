@@ -1,66 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Users } from "lucide-react";
+import { Sparkles, Users } from "lucide-react";
+import { LeadStageSelect } from "@/components/admin/lead-stage-select";
 import { PageHeader } from "@/components/layout/page-header";
-import { StatusBadge } from "@/components/shared/badges";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { TableSkeleton } from "@/components/shared/skeletons";
 import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
+import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CUSTOMER_PAGE_SIZE, customerFiltersSchema, listCustomers, listSalespeople } from "@/lib/db/customers";
-import { formatMoney, formatRelative } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
+import { LEAD_STAGES, LEAD_STAGE_LABELS } from "@/lib/leads";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Customers" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-function firstValues(params: SearchParams): Record<string, string | undefined> {
-  return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
-}
-
 async function Filters() {
-  const supabase = await createClient();
-  const salespeople = await listSalespeople(supabase);
+  const salespeople = await listSalespeople(await createClient());
   return (
     <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       <SearchFilter placeholder="Search name, email or phone" />
-      <SelectFilter param="status" label="Status" options={[
-        { value: "active", label: "Active" }, { value: "dormant", label: "Dormant" },
-        { value: "purchased", label: "Purchased" }, { value: "lost", label: "Lost" },
-      ]} />
-      <SelectFilter param="intent" label="Intent" options={[
-        { value: "high", label: "High intent" }, { value: "medium", label: "Medium intent" }, { value: "low", label: "Low intent" },
-      ]} />
-      <SelectFilter param="budget" label="Budget" options={[
-        { value: "under40", label: "Under $40k" }, { value: "40to60", label: "$40k–$60k" },
-        { value: "60to100", label: "$60k–$100k" }, { value: "over100", label: "Over $100k" },
-      ]} />
-      <SelectFilter param="contact" label="Last contact" options={[
-        { value: "7", label: "Within 7 days" }, { value: "30", label: "Within 30 days" }, { value: "60plus", label: "Over 60 days ago" },
-      ]} />
+      <SelectFilter param="stage" label="Stage" options={LEAD_STAGES.map((stage) => ({ value: stage, label: LEAD_STAGE_LABELS[stage] }))} />
       <SelectFilter param="assigned" label="Salesperson" options={salespeople.map((user) => ({ value: user.id, label: user.full_name }))} />
     </div>
   );
 }
 
 async function CustomerTable({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const params = firstValues(await searchParams);
+  const raw = await searchParams;
+  const params = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
   const filters = customerFiltersSchema.parse(params);
-  const supabase = await createClient();
-  const { rows, total } = await listCustomers(supabase, filters);
+  const { rows, total } = await listCustomers(await createClient(), filters);
 
   if (rows.length === 0) {
-    return (
-      <EmptyState
-        icon={Users}
-        title="No customers match these filters"
-        description="Try a different search or clear a filter to see more customers."
-      />
-    );
+    return <EmptyState icon={Users} title="No customers match" description="Try a different search or clear a filter to see more customers." />;
   }
 
   return (
@@ -70,31 +48,30 @@ async function CustomerTable({ searchParams }: { searchParams: Promise<SearchPar
           <TableHeader>
             <TableRow>
               <TableHead>Customer</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Intent</TableHead>
-              <TableHead className="text-right">Budget</TableHead>
+              <TableHead>Looking for</TableHead>
+              <TableHead>Last contact</TableHead>
               <TableHead>Salesperson</TableHead>
-              <TableHead>Last contacted</TableHead>
-              <TableHead className="text-right">Matches</TableHead>
+              <TableHead>Stage</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((customer) => (
-              <TableRow key={customer.id}>
-                <TableCell>
-                  <Link href={`/customers/${customer.id}`} className="font-medium hover:underline">
-                    {customer.first_name} {customer.last_name}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">{customer.email ?? customer.phone ?? "No contact details"}</p>
-                </TableCell>
-                <TableCell><StatusBadge value={customer.status} /></TableCell>
-                <TableCell><StatusBadge value={customer.customer_profiles?.purchase_intent} /></TableCell>
-                <TableCell className="text-right tabular-nums">{formatMoney(customer.customer_profiles?.budget_max)}</TableCell>
-                <TableCell>{customer.users?.full_name ?? "Unassigned"}</TableCell>
-                <TableCell>{formatRelative(customer.last_contacted_at)}</TableCell>
-                <TableCell className="text-right tabular-nums">{customer.opportunities[0]?.count ?? 0}</TableCell>
-              </TableRow>
-            ))}
+            {rows.map((customer) => {
+              const name = `${customer.first_name} ${customer.last_name}`;
+              return (
+                <TableRow key={customer.id}>
+                  <TableCell>
+                    <Link href={`/customers/${customer.id}`} className="font-medium hover:underline">{name}</Link>
+                    <p className="text-xs text-muted-foreground">{customer.email ?? customer.phone ?? "No contact details"}</p>
+                  </TableCell>
+                  <TableCell className="max-w-md whitespace-normal text-sm">
+                    <span className="line-clamp-2">{customer.customer_profiles?.summary ?? <span className="text-muted-foreground">Nothing stated yet</span>}</span>
+                  </TableCell>
+                  <TableCell>{formatRelative(customer.last_contacted_at)}</TableCell>
+                  <TableCell>{customer.users?.full_name ?? "Unassigned"}</TableCell>
+                  <TableCell><LeadStageSelect customerId={customer.id} stage={customer.lead_status} customerName={name} /></TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -103,20 +80,26 @@ async function CustomerTable({ searchParams }: { searchParams: Promise<SearchPar
   );
 }
 
+/** Every customer in one list: what they want, when they were last contacted, and their stage in the pipeline. */
 export default function CustomersPage({ searchParams }: PageProps<"/customers">) {
   return (
     <>
       <PageHeader
         title="Customers"
-        description="Find any customer and see where they stand. Open one for their conversations, stated preferences and matching vehicles."
+        description="Everyone you are working with. Open a customer for their conversations and matching vehicles, or change their stage right here."
         actions={
-          <CsvImportDialog
-            endpoint="/api/conversations/import"
-            buttonLabel="Import conversations"
-            title="Import conversations from CSV"
-            description="Customers are matched by email. Each conversation is stored as-is and then analyzed."
-            columns="customer_email, type (email|sms|call|note), direction (inbound|outbound|internal), occurred_at, subject, content"
-          />
+          <div className="flex flex-wrap gap-2">
+            <CsvImportDialog
+              endpoint="/api/conversations/import"
+              buttonLabel="Import conversations"
+              title="Import conversations from CSV"
+              description="Customers are matched by email. Each conversation is stored as-is and then analyzed."
+              columns="customer_email, type (email|sms|call|note), direction (inbound|outbound|internal), occurred_at, subject, content"
+            />
+            <Button asChild>
+              <Link href="/customers/search"><Sparkles className="size-4" aria-hidden /> Find by what they said</Link>
+            </Button>
+          </div>
         }
       />
       <Suspense fallback={<TableSkeleton rows={1} />}>

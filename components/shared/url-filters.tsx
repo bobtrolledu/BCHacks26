@@ -58,21 +58,28 @@ export function SelectFilter({
   param,
   label,
   options,
+  allLabel = "all",
 }: {
   param: string;
   label: string;
   options: { value: string; label: string }[];
+  /** Wording for the unfiltered choice, shown as "Label: allLabel". */
+  allLabel?: string;
 }) {
   const searchParams = useSearchParams();
   const setParam = useParamSetter();
 
+  const current = searchParams.get(param);
+  // The label is passed as children so the chosen value shows before the dropdown becomes interactive.
+  const currentLabel = options.find((option) => option.value === current)?.label ?? `${label}: ${allLabel}`;
+
   return (
-    <Select value={searchParams.get(param) ?? ALL} onValueChange={(value) => setParam(param, value === ALL ? "" : value)}>
+    <Select value={current ?? ALL} onValueChange={(value) => setParam(param, value === ALL ? "" : value)}>
       <SelectTrigger aria-label={label} className="w-full sm:w-44">
-        <SelectValue />
+        <SelectValue>{currentLabel}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL}>{label}: all</SelectItem>
+        <SelectItem value={ALL}>{label}: {allLabel}</SelectItem>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

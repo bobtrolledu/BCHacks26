@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { LoginForm } from "./login-form";
@@ -12,10 +13,13 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="font-heading text-2xl uppercase tracking-[0.3em] text-primary">Deadstock</CardTitle>
-          <CardDescription>Sign in to your dealership workspace.</CardDescription>
+          <CardDescription>Sign in as dealership staff or as a customer.</CardDescription>
         </CardHeader>
         <CardContent>
           <LoginForm />
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            Shopping for a vehicle? <Link href="/signup" className="font-medium text-primary hover:underline">Create a customer account</Link>
+          </p>
         </CardContent>
       </Card>
     </div>

@@ -4,26 +4,32 @@ Deadstock turns forgotten dealership conversations and aging inventory into sale
 
 It reads past customer conversations, works out what each customer wanted, matches them to vehicles in stock right now, and creates follow-up opportunities for salespeople. Every claim it makes links back to the customer's own words.
 
-**The core idea:** James emailed three months ago asking for a sporty AWD sedan under $80,000. Nothing fit, and he was forgotten. This week a BMW M340i xDrive arrived. Deadstock finds James, shows why he matches, quotes his original email, and puts the opportunity in front of his salesperson.
+**The core idea:** James emailed three months ago asking for a sporty AWD sedan under $100,000. Nothing fit, and he was forgotten. Now a Mercedes-AMG C 63 is on the lot. Deadstock finds James, shows why he matches, quotes his original email, and puts the follow-up in front of his salesperson.
 
 ## What it does
 
-**Customer Intelligence** (`/customers`, for salespeople)
+The app has two sides, and each is kept deliberately small.
 
-- Customer directory with search and filters that run in the database.
-- Customer profile: preferences extracted from conversations, each one linked to the quote it came from; changes of mind shown explicitly; the full conversation history, never altered.
-- Natural-language customer search ("who wanted an AWD SUV?") with evidence for each result.
-- Saved alerts for what a customer is looking for.
-- Vehicle matches, scored and explained.
+**Staff app** (five pages for managers, two for salespeople)
 
-**Dealership Admin** (`/admin`, managers only)
+- **Today** (managers): four counts of what needs action, each linking to the page where it is dealt with, plus the leads waiting longest and the best uncontacted matches.
+- **Follow-ups**: who to contact, about which vehicle, and why, best fit first. This is the salesperson's home page.
+- **Customers**: one list with what each customer wants, last contact and pipeline stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, changes of mind, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence for each result.
+- **Inventory** (managers): vehicles oldest first, with the customers who match each one; add vehicles one at a time or by CSV.
+- **Insights** (managers): three found automatically (customers matching aging stock, high-intent leads going quiet, demand the lot cannot meet), answers to the manager's own questions that can be saved to re-run, and two trend charts.
+- Three automations with a full run history, reached from the account menu.
 
-- Overview of what needs action today (leads waiting, uncontacted matches, dormant customers, aging vehicles), with totals and trends on a separate Analytics page.
-- AI insights: three computed automatically (customers matching aging stock, high-intent leads going quiet, demand the lot cannot meet), plus answers to the manager's own questions, which can be saved to re-run daily or weekly.
-- Lead management as a table or a board.
-- Inventory with days on the lot and the customers who match each vehicle; add vehicles one at a time or by CSV.
-- Three automations with a full run history.
-- Analytics charts.
+**Customer portal** (`/portal`, for car buyers)
+
+- Customers create their own account at `/signup`. A new account becomes a new lead that staff see straight away.
+- **What I want**: one short form (type, budget, brands, fuel, all-wheel drive, timing). It is stored as a message from the customer, so staff see it in the conversation history and it feeds the same matching.
+- **For you**: vehicles in stock that fit, with the reasons.
+- **All vehicles**: everything for sale, with two filters.
+- **I'm interested**: one button per vehicle. It creates a priority task and a notification for staff and marks the opportunity as interested. Nothing is sent to anyone outside the dealership.
+
+**Inventory data.** The demo inventory is real: 68 vehicles captured from the public listing of August Luxury Motorcars (Kelowna, BC) by `npm run scrape:inventory`. Only facts are kept (year, make, model, trim, specs, mileage, price); photos and the dealership's descriptions are not copied. The customers, conversations and the dealership name in the demo are invented. Two fields are not published by the listing and are filled in: days on the lot is estimated from listing order, and equipment lists are empty.
+
+The interface has a light and a dark theme (toggle in the top-right corner).
 
 A walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 
@@ -61,7 +67,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
    npm run seed
    ```
 
-   The seed creates four demo accounts: `manager@deadstock.demo` (manager) and `maya@`, `daniel@`, `sofia@deadstock.demo` (salespeople). They all use the password you set in `DEMO_USER_PASSWORD`.
+   The seed creates four staff accounts, `manager@deadstock.demo` (manager) and `maya@`, `daniel@`, `sofia@deadstock.demo` (salespeople), and one customer portal account, `james@deadstock.demo`. They all use the password you set in `DEMO_USER_PASSWORD`.
 
 5. Start the app and open http://localhost:3000:
 
@@ -90,6 +96,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run db:push` | Apply `supabase/migrations` to the linked project |
 | `npm run db:types` | Regenerate `types/database.ts` |
 | `npm run seed` | Reset and load the demo dataset |
+| `npm run scrape:inventory` | Re-capture the real vehicle listing into `scripts/seed/data/inventory.json` (then run the seed) |
 | `npm run verify:db` | Check the seeded data and Row Level Security as signed-in users, including a second dealership |
 | `npm run smoke` | End-to-end checks over HTTP against a running dev server (changes data) |
 | `npm run test:e2e` | Reseed, run the smoke test, reseed again |
@@ -102,8 +109,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 Each folder has one job.
 
 ```
-app/              Routes. (auth)/login, (app)/customers, (app)/admin, and api/ route handlers
-proxy.ts          Session refresh and sign-in redirect (the Next.js 16 name for middleware)
+app/              Routes. (auth)/login and signup, (app)/customers and admin for staff, portal/ for customers, api/ route handlers
+proxy.ts          Session refresh and redirects: signed-out users to login, customers to the portal, staff by role
 components/       UI only, grouped by area. No data access
 lib/supabase/     Database clients: server (user session), admin (service role), impersonate (scheduled jobs)
 lib/auth/         Session lookup, role checks, sign-in and sign-out
@@ -117,11 +124,14 @@ lib/matching/     Deterministic matching engine: normalization, weights, scoring
 lib/search/       Hybrid search: structured filters, vectors and keywords
 lib/insights/     Proactive insights, demand gaps, manager questions, saved insights
 lib/automations/  Rule-based automation engine
+lib/portal/       Customer portal: the preferences form and the portal's data access
 scripts/          Seed data, database checks, smoke test, AI batch and evaluation
 supabase/         SQL migrations
 ```
 
-**How a request flows:** pages read through the signed-in user's Supabase client, so Row Level Security applies to every query. Writes go through route handlers, which authenticate, validate with Zod, and return typed JSON errors.
+**How a request flows:** staff pages read through the signed-in user's Supabase client, so Row Level Security applies to every query. Writes go through route handlers, which authenticate, validate with Zod, and return typed JSON errors.
+
+**How the portal differs:** a customer login has no row in the staff `users` table, so every RLS policy denies it direct table access. The portal reads and writes through `lib/portal/data.ts` on the server, which uses the service-role client and filters every query by the signed-in customer's id and dealership. The account type is a claim in the auth token that only server code can set.
 
 ### The AI extracts; plain code decides
 
@@ -166,15 +176,16 @@ Every run is logged, including skipped and failed ones. Every template is idempo
 - Secrets live only in `.env.local`, which is git-ignored. Only `.env.example`, with placeholders, is committed.
 - `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY` and `CRON_SECRET` are read only in modules marked `import "server-only"`.
 - Row Level Security is enabled on every table. A user sees only their own dealership's rows, and `npm run verify:db` proves it with a second dealership.
-- The service-role client is used only by the seed script and the scheduled job. The scheduled job does each dealership's work as one of that dealership's managers, so RLS still applies.
-- The admin workspace and its API routes are restricted to managers, on the server.
+- The service-role client is used only by the seed script, the scheduled job, and the customer portal's server code (`lib/portal`, sign-up). The scheduled job does each dealership's work as one of that dealership's managers, so RLS still applies. The portal code scopes every query to the signed-in customer.
+- Manager pages and their API routes are restricted to managers, on the server. Customers are redirected to the portal from every staff page and get a 401 from every staff API; staff get the same from the portal.
+- Sign-up never links a new login to an existing customer record. An email already on file is refused, so nobody can claim another customer's history by typing their address.
 - All API input, CSV rows and AI output are validated with Zod.
 
 ## Testing
 
-- `npm test`: 65 unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios, search parsing, rank fusion, demand gaps, CSV parsing and the AI output schemas.
+- `npm test`: 69 unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios against the real inventory, search parsing, rank fusion, demand gaps, CSV parsing, the AI output schemas and the portal form.
 - `npm run verify:db`: 23 checks on seeded data and Row Level Security.
-- `npm run smoke`: about 120 end-to-end checks over HTTP, including every route, both roles, search, live matching, insights compared against database counts, all three automations and the scheduled job.
+- `npm run smoke`: about 140 end-to-end checks over HTTP, including every route, both staff roles, the customer portal (what a customer can see, do and cannot reach), search, live matching, insights compared against database counts, all three automations and the scheduled job.
 
 ## Deployment
 
@@ -184,5 +195,8 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 
 - **The live AI paths have not been run end to end.** The OpenAI account had no credits during development. Extraction, AI-written summaries, embeddings and AI question parsing are implemented and their contracts are unit-tested, but `npm run process:all` and `npm run eval:extraction` have not completed against the real model. Everything else, including the rule-based fallbacks, is verified.
 - Matching is computed in memory per request, which suits one dealership. At much larger scale it should become a batch job per new vehicle or changed profile.
-- Alert frequency (daily, weekly) is stored but alerts are not yet sent on a schedule; new-inventory matching covers the same need.
-- There is no drag-and-drop on the lead board. Stages change through a dropdown.
+- **Portal sign-up does not verify the email address.** The account is created immediately so the demo needs no mail service. A real deployment should require email confirmation and rate-limit the sign-up form.
+- An existing customer cannot claim their record through sign-up; a dealership has to create the login for them (the seed does this for one demo customer). There is no staff screen for it yet.
+- The portal form replaces only the customer's own earlier portal answers. Preferences staff recorded from other conversations stay until a newer statement contradicts them.
+- Days on the lot in the demo inventory are estimates, and vehicles have no equipment lists, so feature preferences are never credited in matching.
+- The saved-alerts feature was removed; the `customer_alerts` table remains in the schema but nothing uses it.

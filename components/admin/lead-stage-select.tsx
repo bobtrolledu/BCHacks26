@@ -28,7 +28,9 @@ export function LeadStageSelect({ customerId, stage, customerName }: { customerI
         })
       }
     >
-      <SelectTrigger size="sm" className="w-44" aria-label={`Lead stage for ${customerName}`}><SelectValue /></SelectTrigger>
+      <SelectTrigger size="sm" className="w-44" aria-label={`Lead stage for ${customerName}`}>
+        <SelectValue>{LEAD_STAGE_LABELS[stage as keyof typeof LEAD_STAGE_LABELS] ?? stage}</SelectValue>
+      </SelectTrigger>
       <SelectContent>
         {LEAD_STAGES.map((value) => <SelectItem key={value} value={value}>{LEAD_STAGE_LABELS[value]}</SelectItem>)}
       </SelectContent>

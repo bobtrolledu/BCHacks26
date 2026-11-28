@@ -13,7 +13,8 @@ import { backgroundCustomers } from "./data/background";
 import { designedCustomers } from "./data/customers";
 import { seedOpportunities } from "./data/opportunities";
 import type { SeedCustomer, UserKey } from "./data/types";
-import { DEMO_DEALERSHIP, OTHER_DEALERSHIP, demoUsers, otherDealershipUser } from "./data/users";
+import { CUSTOMER_ACCOUNT_TYPE } from "@/lib/auth/account-type";
+import { DEMO_DEALERSHIP, DEMO_PORTAL_CUSTOMER, OTHER_DEALERSHIP, demoUsers, otherDealershipUser } from "./data/users";
 import { vehicles } from "./data/vehicles";
 
 loadEnvConfig(process.cwd());
@@ -39,9 +40,15 @@ async function main() {
   const password = process.env.DEMO_USER_PASSWORD;
   if (!password || password.length < 8) throw new Error("DEMO_USER_PASSWORD must be set (8+ characters).");
 
-  // 1. Reset.
+  // 1. Reset. Portal logins are auth users linked from customer rows, so collect them before the rows are deleted.
+  const portalLogins = check("list portal logins", await db.from("customers").select("auth_user_id")
+    .in("dealership_id", [DEMO_DEALERSHIP.id, OTHER_DEALERSHIP.id]).not("auth_user_id", "is", null));
+  for (const login of portalLogins ?? []) {
+    const { error } = await db.auth.admin.deleteUser(login.auth_user_id!);
+    if (error && error.status !== 404) throw new Error(`delete portal login: ${error.message}`);
+  }
   check("delete dealerships", await db.from("dealerships").delete().in("id", [DEMO_DEALERSHIP.id, OTHER_DEALERSHIP.id]));
-  const demoEmails = new Set([...demoUsers.map((user) => user.email), otherDealershipUser.email]);
+  const demoEmails = new Set([...demoUsers.map((user) => user.email), otherDealershipUser.email, DEMO_PORTAL_CUSTOMER.email]);
   const existing = await db.auth.admin.listUsers({ perPage: 1000 });
   if (existing.error) throw new Error(`list auth users: ${existing.error.message}`);
   for (const user of existing.data.users) {
@@ -69,17 +76,16 @@ async function main() {
 
   // 3. Vehicles.
   const vehicleIds = new Map<string, string>();
-  const vehicleRows: TablesInsert<"vehicles">[] = vehicles.map((vehicle, index) => {
+  const vehicleRows: TablesInsert<"vehicles">[] = vehicles.map((vehicle) => {
     const id = randomUUID();
     vehicleIds.set(vehicle.key, id);
     return {
       id, dealership_id: DEMO_DEALERSHIP.id,
-      stock_number: `CA${String(1001 + index)}`,
-      vin: `DEMO${String(index + 1).padStart(13, "0")}`,
+      stock_number: vehicle.stockNumber, vin: vehicle.vin,
       year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim,
       body_type: vehicle.bodyType, drivetrain: vehicle.drivetrain, fuel_type: vehicle.fuelType,
       transmission: vehicle.transmission, engine: vehicle.engine, mileage: vehicle.mileage, price: vehicle.price,
-      exterior_color: vehicle.color, seats: vehicle.seats, features: vehicle.features, description: vehicle.description,
+      exterior_color: vehicle.color, features: vehicle.features, description: vehicle.description,
       status: vehicle.status ?? "available", acquired_at: daysAgo(vehicle.daysInInventory, 9),
     };
   });
@@ -160,6 +166,14 @@ async function main() {
   for (const customerId of customerIds.values()) {
     await rebuildCustomerProfile(db, customerId, { source: "seed" });
   }
+
+  // A portal login for one customer, so the customer side can be demonstrated without signing up.
+  const portalLogin = await db.auth.admin.createUser({
+    email: DEMO_PORTAL_CUSTOMER.email, password, email_confirm: true, app_metadata: { account_type: CUSTOMER_ACCOUNT_TYPE },
+  });
+  if (portalLogin.error) throw new Error(`create portal login: ${portalLogin.error.message}`);
+  check("link portal login", await db.from("customers")
+    .update({ auth_user_id: portalLogin.data.user.id }).eq("id", customerIds.get(DEMO_PORTAL_CUSTOMER.customerKey)!));
 
   // 6. Opportunities, scored by the real matching engine so scores and evidence are never hand-written.
   for (const opportunity of seedOpportunities) {

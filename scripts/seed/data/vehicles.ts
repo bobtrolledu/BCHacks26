@@ -1,106 +1,42 @@
-import type { SeedVehicle } from "./types";
+import inventory from "./inventory.json";
+import type { ScrapedVehicle, SeedVehicle } from "./types";
 
-type Row = [
-  key: string, year: number, make: string, model: string, trim: string, bodyType: string, drivetrain: string,
-  fuelType: string, transmission: string, engine: string, mileage: number, price: number, color: string,
-  seats: number, daysInInventory: number, features: string[], description: string,
-];
+/**
+ * The demo inventory: real vehicles captured from the August Luxury Motorcars
+ * listing by `npm run scrape:inventory` (see scripts/scrape-inventory.ts).
+ *
+ * Two things are NOT from the listing, because it does not publish them:
+ * - Days on the lot. It is estimated from the listing id (older listings have
+ *   lower ids), spread between MIN_DAYS and MAX_DAYS, so aging views have data.
+ * - Equipment lists. `features` is empty, so matching never credits a feature.
+ */
+const MIN_DAYS = 3;
+const MAX_DAYS = 95;
 
-const rows: Row[] = [
-  ["m340i", 2025, "BMW", "M340i", "xDrive", "sedan", "AWD", "gas", "automatic", "3.0L turbo inline-6", 8200, 74900, "Portimao Blue", 5, 3,
-    ["adaptive cruise control", "heated seats", "sunroof", "harman kardon audio", "apple carplay", "m sport brakes"],
-    "Performance sedan with xDrive all-wheel drive and a 382 hp turbocharged inline-six. One owner, M Sport package, adaptive cruise control."],
-  ["a4", 2023, "Audi", "A4", "45 TFSI quattro Progressiv", "sedan", "AWD", "gas", "automatic", "2.0L turbo 4-cyl", 31500, 46500, "Glacier White", 5, 40,
-    ["heated seats", "apple carplay", "sunroof", "blind spot monitoring"],
-    "Compact luxury sedan with quattro all-wheel drive. Comfortable, efficient daily driver."],
-  ["s5", 2022, "Audi", "S5", "Sportback quattro", "hatchback", "AWD", "gas", "automatic", "3.0L turbo V6", 38900, 62900, "Daytona Gray", 5, 55,
-    ["adaptive cruise control", "heated seats", "bang & olufsen audio", "sport differential"],
-    "349 hp performance Sportback with quattro all-wheel drive and a practical liftback."],
-  ["c300", 2023, "Mercedes-Benz", "C 300", "4MATIC", "sedan", "AWD", "gas", "automatic", "2.0L turbo 4-cyl mild hybrid", 22400, 54900, "Obsidian Black", 5, 18,
-    ["heated seats", "panoramic sunroof", "apple carplay", "burmester audio"],
-    "Luxury sedan with 4MATIC all-wheel drive and a quiet, refined cabin."],
-  ["is350", 2023, "Lexus", "IS 350", "AWD F Sport", "sedan", "AWD", "gas", "automatic", "3.5L V6", 19800, 57500, "Ultrasonic Blue", 5, 9,
-    ["adaptive cruise control", "heated seats", "ventilated seats", "mark levinson audio"],
-    "Sport sedan with all-wheel drive and a naturally aspirated V6. Sale pending."],
-  ["es350", 2023, "Lexus", "ES 350", "Premium", "sedan", "FWD", "gas", "automatic", "3.5L V6", 27600, 48900, "Atomic Silver", 5, 12,
-    ["heated seats", "ventilated seats", "adaptive cruise control", "apple carplay", "sunroof"],
-    "Quiet, comfortable midsize luxury sedan known for a smooth ride and reliability."],
-  ["camry", 2024, "Toyota", "Camry", "SE Hybrid", "sedan", "FWD", "hybrid", "automatic", "2.5L 4-cyl hybrid", 14300, 36900, "Celestial Silver", 5, 20,
-    ["adaptive cruise control", "apple carplay", "heated seats", "lane keep assist"],
-    "Fuel-efficient hybrid sedan, around 5.1 L/100 km. Ideal commuter."],
-  ["accord", 2022, "Honda", "Accord", "Touring", "sedan", "FWD", "gas", "automatic", "2.0L turbo 4-cyl", 52100, 33500, "Modern Steel", 5, 75,
-    ["heated seats", "ventilated seats", "head-up display", "apple carplay", "adaptive cruise control"],
-    "Top-trim midsize sedan with a spacious back seat and full safety suite."],
-  ["corolla", 2023, "Toyota", "Corolla", "LE", "sedan", "FWD", "gas", "automatic", "2.0L 4-cyl", 28700, 25900, "Classic Silver", 5, 33,
-    ["apple carplay", "adaptive cruise control", "heated seats"],
-    "Reliable, economical compact sedan. Low running costs."],
-  ["model3", 2023, "Tesla", "Model 3", "Long Range", "sedan", "AWD", "electric", "automatic", "Dual motor electric", 24100, 47900, "Pearl White", 5, 30,
-    ["autopilot", "heated seats", "glass roof", "long range battery"],
-    "All-electric sedan with dual-motor all-wheel drive and roughly 530 km of range."],
-  ["rav4", 2024, "Toyota", "RAV4", "XLE Hybrid", "suv", "AWD", "hybrid", "automatic", "2.5L 4-cyl hybrid", 11900, 43500, "Lunar Rock", 5, 8,
-    ["adaptive cruise control", "heated seats", "apple carplay", "power liftgate", "blind spot monitoring"],
-    "Hybrid compact SUV with electronic on-demand all-wheel drive. Great in snow, easy on fuel."],
-  ["x5", 2023, "BMW", "X5", "xDrive40i", "suv", "AWD", "gas", "automatic", "3.0L turbo inline-6", 33800, 82500, "Carbon Black", 5, 66,
-    ["adaptive cruise control", "heated seats", "panoramic sunroof", "harman kardon audio", "air suspension"],
-    "Midsize luxury SUV with xDrive all-wheel drive and a smooth inline-six."],
-  ["crv", 2023, "Honda", "CR-V", "EX-L", "suv", "FWD", "gas", "automatic", "1.5L turbo 4-cyl", 26400, 38900, "Platinum White", 5, 25,
-    ["heated seats", "apple carplay", "power liftgate", "sunroof"],
-    "Roomy front-wheel-drive compact SUV with a huge cargo area."],
-  ["tucson", 2022, "Hyundai", "Tucson", "Preferred", "suv", "FWD", "gas", "automatic", "2.5L 4-cyl", 47300, 31900, "Amazon Gray", 5, 88,
-    ["heated seats", "apple carplay", "blind spot monitoring"],
-    "Well-equipped front-wheel-drive compact SUV with remaining factory warranty."],
-  ["cx5", 2021, "Mazda", "CX-5", "GX", "suv", "FWD", "gas", "automatic", "2.5L 4-cyl", 61800, 28900, "Soul Red", 5, 110,
-    ["heated seats", "apple carplay"],
-    "Fun-to-drive front-wheel-drive compact SUV. Budget-friendly."],
-  ["ioniq5", 2023, "Hyundai", "Ioniq 5", "Preferred Long Range", "suv", "RWD", "electric", "automatic", "Single motor electric", 29500, 49900, "Digital Teal", 5, 97,
-    ["long range battery", "heated seats", "apple carplay", "adaptive cruise control", "fast charging"],
-    "All-electric crossover with about 488 km of range and 350 kW fast charging."],
-  ["bolt", 2022, "Chevrolet", "Bolt EUV", "LT", "hatchback", "FWD", "electric", "automatic", "Single motor electric", 35200, 32900, "Silver Flare", 5, 60,
-    ["heated seats", "apple carplay", "adaptive cruise control"],
-    "Affordable electric hatchback with about 397 km of range."],
-  ["odyssey", 2023, "Honda", "Odyssey", "EX-L", "minivan", "FWD", "gas", "automatic", "3.5L V6", 30200, 46900, "Lunar Silver", 8, 15,
-    ["sliding doors", "8 seats", "heated seats", "rear entertainment", "apple carplay", "adaptive cruise control"],
-    "Eight-seat minivan with power sliding doors and a flexible second row."],
-  ["sienna", 2022, "Toyota", "Sienna", "LE Hybrid", "minivan", "FWD", "hybrid", "automatic", "2.5L 4-cyl hybrid", 44700, 44500, "Blueprint", 8, 50,
-    ["sliding doors", "8 seats", "adaptive cruise control", "apple carplay"],
-    "Hybrid minivan with eight seats, power sliding doors and excellent fuel economy."],
-  ["tacoma", 2024, "Toyota", "Tacoma", "TRD Off-Road", "truck", "4WD", "gas", "automatic", "2.4L turbo 4-cyl", 9800, 48500, "Underground", 5, 10,
-    ["tow package", "apple carplay", "heated seats", "locking rear differential"],
-    "Midsize 4x4 pickup with the tow package, rated to tow about 2,900 kg."],
-  ["f150", 2023, "Ford", "F-150", "XLT SuperCrew", "truck", "4WD", "gas", "automatic", "3.5L EcoBoost V6", 36900, 56900, "Iconic Silver", 5, 35,
-    ["tow package", "apple carplay", "heated seats", "360 camera"],
-    "Full-size 4x4 pickup with the EcoBoost V6 and max tow package."],
-  ["silverado", 2021, "Chevrolet", "Silverado 1500", "LT Crew Cab", "truck", "4WD", "gas", "automatic", "5.3L V8", 68400, 44900, "Summit White", 5, 95,
-    ["tow package", "apple carplay", "heated seats"],
-    "Full-size 4x4 pickup with a V8 and trailering package."],
-  ["911", 2022, "Porsche", "911", "Carrera", "coupe", "RWD", "gas", "automatic", "3.0L twin-turbo flat-6", 17600, 134900, "GT Silver", 4, 21,
-    ["sport chrono package", "sport exhaust", "heated seats", "bose audio"],
-    "Clean, accident-free 911 Carrera with PDK, Sport Chrono and full Porsche service history."],
-  ["mustang", 2023, "Ford", "Mustang", "GT Premium", "coupe", "RWD", "gas", "manual", "5.0L V8", 15900, 52900, "Grabber Blue", 4, 70,
-    ["heated seats", "ventilated seats", "b&o audio", "performance package"],
-    "V8 coupe with a six-speed manual and the Performance Package."],
-  ["miata", 2022, "Mazda", "MX-5", "GT", "convertible", "RWD", "gas", "manual", "2.0L 4-cyl", 21300, 36500, "Machine Gray", 2, 45,
-    ["heated seats", "bose audio", "apple carplay"],
-    "Lightweight two-seat roadster with a six-speed manual."],
-  ["civic", 2024, "Honda", "Civic", "Sport Hatchback", "hatchback", "FWD", "gas", "automatic", "2.0L 4-cyl", 6100, 29900, "Boost Blue", 5, 5,
-    ["apple carplay", "adaptive cruise control", "heated seats"],
-    "Practical, efficient hatchback with Honda Sensing safety features."],
-  ["gti", 2023, "Volkswagen", "Golf GTI", "Autobahn", "hatchback", "FWD", "gas", "manual", "2.0L turbo 4-cyl", 18800, 38500, "Kings Red", 5, 62,
-    ["heated seats", "sunroof", "harman kardon audio", "adaptive cruise control"],
-    "Hot hatch with a six-speed manual and adaptive dampers."],
-  ["outback", 2023, "Subaru", "Outback", "Touring", "wagon", "AWD", "gas", "automatic", "2.5L 4-cyl boxer", 25600, 39900, "Autumn Green", 5, 14,
-    ["adaptive cruise control", "heated seats", "apple carplay", "roof rails"],
-    "All-wheel-drive wagon with SUV-like ground clearance and a big cargo area."],
-  ["rav4sold", 2022, "Toyota", "RAV4", "LE", "suv", "AWD", "gas", "automatic", "2.5L 4-cyl", 41200, 34900, "Magnetic Gray", 5, 62,
-    ["adaptive cruise control", "apple carplay"],
-    "All-wheel-drive compact SUV. Sold."],
-];
+const scraped = inventory.vehicles as ScrapedVehicle[];
+const newestFirst = [...scraped].sort((a, b) => Number(b.sourceId) - Number(a.sourceId)).map((vehicle) => vehicle.sourceId);
 
-const statusOverrides: Record<string, SeedVehicle["status"]> = { is350: "pending", rav4sold: "sold" };
+/** Stable key for a vehicle: its stock number in lowercase, for example "au-2400". */
+const keyFor = (vehicle: ScrapedVehicle) => vehicle.stockNumber.toLowerCase();
 
-export const vehicles: SeedVehicle[] = rows.map(
-  ([key, year, make, model, trim, bodyType, drivetrain, fuelType, transmission, engine, mileage, price, color, seats, daysInInventory, features, description]) => ({
-    key, year, make, model, trim, bodyType, drivetrain, fuelType, transmission, engine, mileage, price, color, seats,
-    daysInInventory, features, description, status: statusOverrides[key],
-  }),
-);
+function describe(vehicle: ScrapedVehicle): string {
+  const name = [vehicle.year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(" ");
+  const details = [vehicle.color, vehicle.engine, `${vehicle.transmission} transmission`, vehicle.drivetrain].filter(Boolean).join(", ");
+  return `${name}. ${details}.`;
+}
+
+export const vehicles: SeedVehicle[] = scraped.map((vehicle) => {
+  const rank = newestFirst.indexOf(vehicle.sourceId) / Math.max(newestFirst.length - 1, 1);
+  return {
+    key: keyFor(vehicle),
+    stockNumber: vehicle.stockNumber,
+    vin: vehicle.vin,
+    year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim,
+    bodyType: vehicle.bodyType, drivetrain: vehicle.drivetrain, fuelType: vehicle.fuelType,
+    transmission: vehicle.transmission, engine: vehicle.engine,
+    mileage: vehicle.mileage, price: vehicle.price, color: vehicle.color,
+    features: [],
+    description: describe(vehicle),
+    daysInInventory: Math.round(MIN_DAYS + rank * (MAX_DAYS - MIN_DAYS)),
+  };
+});

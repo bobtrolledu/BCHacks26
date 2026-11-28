@@ -15,11 +15,8 @@ import type { InsightQueryResponse } from "@/lib/insights/types";
 import { InsightDetails } from "./insight-details";
 
 const EXAMPLES = [
-  "Find customers who wanted an AWD performance sedan under $80,000 but never purchased",
-  "Find customers interested in Porsche 911s who never purchased",
-  "Find customers who were looking for AWD SUVs",
+  "Find customers who wanted an AWD performance sedan under $100,000 but never purchased",
   "Find dormant customers who match current inventory",
-  "Identify customers who postponed purchases",
   "Find vehicles with the highest potential customer demand",
 ];
 

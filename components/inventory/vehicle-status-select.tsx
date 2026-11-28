@@ -28,7 +28,7 @@ export function VehicleStatusSelect({ vehicleId, status }: { vehicleId: string; 
         })
       }
     >
-      <SelectTrigger size="sm" className="w-32" aria-label="Vehicle status"><SelectValue /></SelectTrigger>
+      <SelectTrigger size="sm" className="w-32" aria-label="Vehicle status"><SelectValue>{humanize(status)}</SelectValue></SelectTrigger>
       <SelectContent>
         {["available", "pending", "sold"].map((value) => <SelectItem key={value} value={value}>{humanize(value)}</SelectItem>)}
       </SelectContent>

@@ -39,6 +39,7 @@ async function TopBarContent() {
           fullName={user.fullName}
           email={user.email}
           roleLabel={user.role === "manager" ? "Manager" : "Salesperson"}
+          isManager={user.role === "manager"}
         />
       </div>
     </>

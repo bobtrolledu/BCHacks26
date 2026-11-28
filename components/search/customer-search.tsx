@@ -16,9 +16,8 @@ import { formatDate, formatMoney, formatRelative } from "@/lib/format";
 import type { SearchResponse } from "@/lib/search/hybrid";
 
 const EXAMPLES = [
-  "Find customers who wanted an AWD performance sedan under $80,000 but never purchased",
+  "Find customers who wanted an AWD performance sedan under $100,000 but never purchased",
   "Customers interested in Porsche 911s who never purchased",
-  "Who was looking for AWD SUVs?",
   "Customers who postponed their purchase",
 ];
 

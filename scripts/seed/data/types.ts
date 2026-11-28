@@ -40,6 +40,8 @@ export interface SeedCustomer {
 
 export interface SeedVehicle {
   key: string;
+  stockNumber: string;
+  vin: string;
   year: number;
   make: string;
   model: string;
@@ -52,7 +54,6 @@ export interface SeedVehicle {
   mileage: number;
   price: number;
   color: string;
-  seats: number;
   features: string[];
   description: string;
   daysInInventory: number;
@@ -63,4 +64,24 @@ export interface SeedOpportunity {
   customer: string;
   vehicle: string;
   status?: Enums<"opportunity_status">;
+}
+
+/** One vehicle captured from the real dealership listing by scripts/scrape-inventory.ts. Facts only. */
+export interface ScrapedVehicle {
+  /** The listing's id on the source site. */
+  sourceId: string;
+  stockNumber: string;
+  vin: string;
+  year: number;
+  make: string;
+  model: string;
+  trim: string;
+  bodyType: string;
+  drivetrain: string;
+  fuelType: string;
+  transmission: string;
+  engine: string;
+  mileage: number;
+  price: number;
+  color: string;
 }

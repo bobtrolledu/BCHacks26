@@ -559,6 +559,7 @@ export type Database = {
       customers: {
         Row: {
           assigned_user_id: string | null
+          auth_user_id: string | null
           consent_recorded_at: string | null
           contact_consent: boolean
           created_at: string
@@ -576,6 +577,7 @@ export type Database = {
         }
         Insert: {
           assigned_user_id?: string | null
+          auth_user_id?: string | null
           consent_recorded_at?: string | null
           contact_consent?: boolean
           created_at?: string
@@ -593,6 +595,7 @@ export type Database = {
         }
         Update: {
           assigned_user_id?: string | null
+          auth_user_id?: string | null
           consent_recorded_at?: string | null
           contact_consent?: boolean
           created_at?: string

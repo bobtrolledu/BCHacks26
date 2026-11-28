@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
-import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
+import { getCurrentUser, getPortalCustomer, type CurrentUser, type PortalCustomer } from "@/lib/auth/session";
 
 export interface ApiError {
   error: string;
@@ -23,6 +23,13 @@ export async function requireApiUser(options: { managerOnly?: boolean } = {}): P
     return { ok: false, response: jsonError(403, "Only managers can do this.") };
   }
   return { ok: true, value: user };
+}
+
+/** Resolves the signed-in portal customer for a route handler, or a 401 response. */
+export async function requireApiCustomer(): Promise<Result<PortalCustomer>> {
+  const customer = await getPortalCustomer();
+  if (!customer) return { ok: false, response: jsonError(401, "You need to sign in.") };
+  return { ok: true, value: customer };
 }
 
 /** Parses and validates a JSON request body, or returns a 400 response listing what is wrong. */

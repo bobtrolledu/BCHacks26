@@ -31,6 +31,8 @@ export interface MatchRecord {
 export interface MatchScope {
   customerId?: string;
   vehicleId?: string;
+  /** Limits both sides to one dealership. Required when the client is not restricted by RLS. */
+  dealershipId?: string;
   /** Lowest score to return. Defaults to the "good match" threshold. */
   minScore?: number;
 }
@@ -64,12 +66,14 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
     .in("status", ["active", "dormant"])
     .eq("customer_preferences.is_active", true);
   if (scope.customerId) customerQuery = customerQuery.eq("id", scope.customerId);
+  if (scope.dealershipId) customerQuery = customerQuery.eq("dealership_id", scope.dealershipId);
 
   let vehicleQuery = db
     .from("vehicles")
     .select("id, year, make, model, trim, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, acquired_at")
     .eq("status", "available");
   if (scope.vehicleId) vehicleQuery = vehicleQuery.eq("id", scope.vehicleId);
+  if (scope.dealershipId) vehicleQuery = vehicleQuery.eq("dealership_id", scope.dealershipId);
 
   const [customers, vehicles] = await Promise.all([customerQuery, vehicleQuery]);
   if (customers.error) throw new Error(`Could not load customers for matching: ${customers.error.message}`);

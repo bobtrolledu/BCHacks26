@@ -15,3 +15,6 @@ export const demoUsers: { key: UserKey; fullName: string; email: string; role: E
 export const otherDealershipUser = {
   fullName: "Owen Park", email: "manager@northside.demo", role: "manager" as const,
 };
+
+/** A customer portal login for the demo, linked to the designed customer with this key. Uses DEMO_USER_PASSWORD like the staff accounts. */
+export const DEMO_PORTAL_CUSTOMER = { customerKey: "james", email: "james@deadstock.demo" };
