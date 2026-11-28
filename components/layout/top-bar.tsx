@@ -21,7 +21,7 @@ async function TopBarContent() {
   return (
     <>
       <MobileNav isManager={user.role === "manager"} />
-      <span className="text-lg font-semibold tracking-tight md:hidden">Deadstock</span>
+      <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em] md:hidden">Deadstock</span>
       <div className="ml-auto flex items-center gap-1">
         <NotificationBell
           items={(notifications ?? []).map((notification) => ({

@@ -130,7 +130,7 @@ async function AutomationsContent() {
 export default function AutomationsPage() {
   return (
     <>
-      <PageHeader title="Automations" description="Rules that create opportunities and follow-up tasks for you. Every run is logged." />
+      <PageHeader title="Automations" description="Rules that find follow-ups for you. Turn each one on or off, run it now, and check what every run created." />
       <p className="mb-6 flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
         Automations only create internal opportunities, tasks and staff notifications. Nothing is ever sent to a customer automatically; a salesperson decides on every customer-facing message.

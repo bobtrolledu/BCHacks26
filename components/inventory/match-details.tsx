@@ -22,7 +22,7 @@ export function MatchDetails({ result, sourceFor }: {
         </ul>
       )}
       {result.cautions.length > 0 && (
-        <ul className="list-disc space-y-1 rounded-md border border-amber-200 bg-amber-50 py-2 pl-7 pr-3 text-xs text-amber-800">
+        <ul className="list-disc space-y-1 rounded-md border border-amber-400/30 bg-amber-400/10 py-2 pl-7 pr-3 text-xs text-amber-300">
           {result.cautions.map((caution) => <li key={caution}>{caution}</li>)}
         </ul>
       )}

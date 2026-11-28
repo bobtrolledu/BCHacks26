@@ -43,7 +43,7 @@ export function PotentialBuyersSheet({ vehicleId, vehicleLabel, count }: { vehic
           <SheetDescription>Customers whose stated preferences fit the {vehicleLabel}.</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-6">
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
           {!matches && !error && <TableSkeleton rows={3} />}
           {matches?.length === 0 && <p className="text-sm text-muted-foreground">No customers match this vehicle right now.</p>}
           {matches?.map((match) => (

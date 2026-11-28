@@ -10,7 +10,7 @@ async function SidebarNav() {
   return (
     <>
       <NavLinks isManager={user.role === "manager"} />
-      <p className="mt-auto px-3 text-xs text-zinc-500">{user.dealershipName}</p>
+      <p className="mt-auto px-3 text-xs text-muted-foreground">{user.dealershipName}</p>
     </>
   );
 }
@@ -28,8 +28,8 @@ function NavSkeleton() {
 /** Dark desktop sidebar. Hidden on small screens, where MobileNav replaces it. */
 export function Sidebar() {
   return (
-    <aside className="hidden w-64 shrink-0 flex-col gap-6 bg-zinc-950 p-4 text-zinc-100 md:flex">
-      <Link href="/" className="px-3 text-lg font-semibold tracking-tight">
+    <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 text-sidebar-foreground md:flex">
+      <Link href="/" className="px-3 font-heading text-xl font-semibold uppercase tracking-[0.3em]">
         Deadstock
       </Link>
       <Suspense fallback={<NavSkeleton />}>

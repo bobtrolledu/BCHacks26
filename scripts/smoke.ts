@@ -204,24 +204,29 @@ async function adminChecks(manager: string, salesperson: string) {
   const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const demo = "00000000-0000-4000-8000-000000000001";
   const head = { count: "exact" as const, head: true };
-  const [customers, dormant, vehicles, uncontacted] = await Promise.all([
+  const agingBefore = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
+  const [customers, dormant, vehicles, uncontacted, aging] = await Promise.all([
     admin.from("customers").select("*", head).eq("dealership_id", demo),
     admin.from("customers").select("*", head).eq("dealership_id", demo).eq("status", "dormant"),
     admin.from("vehicles").select("*", head).eq("dealership_id", demo).eq("status", "available"),
     admin.from("opportunities").select("*", head).eq("dealership_id", demo).eq("status", "new"),
+    admin.from("vehicles").select("*", head).eq("dealership_id", demo).eq("status", "available").lte("acquired_at", agingBefore),
   ]);
   const dashboard = (await get("/admin", manager)).body.replace(/<[^>]+>/g, "|");
   const kpi = (label: string) => Number(dashboard.match(new RegExp(`${label}\\|+(\\d+)`))?.[1]);
-  expect("dashboard: total customers matches the database", kpi("Total customers") === customers.count, `${kpi("Total customers")} vs ${customers.count}`);
   expect("dashboard: dormant customers matches the database", kpi("Dormant customers") === dormant.count, `${kpi("Dormant customers")} vs ${dormant.count}`);
-  expect("dashboard: vehicles in inventory matches the database", kpi("Vehicles in inventory") === vehicles.count, `${kpi("Vehicles in inventory")} vs ${vehicles.count}`);
   expect("dashboard: uncontacted opportunities matches the database", kpi("Uncontacted opportunities") === uncontacted.count, `${kpi("Uncontacted opportunities")} vs ${uncontacted.count}`);
-  expect("dashboard shows attention list and insights", dashboard.includes("Leads requiring attention") && dashboard.includes("Inventory demand gap"));
+  expect("dashboard shows both action lists", dashboard.includes("Leads requiring attention") && dashboard.includes("Best opportunities to contact"));
+  expect("dashboard: aging vehicles matches the database", kpi("Aging vehicles") === aging.count, `${kpi("Aging vehicles")} vs ${aging.count}`);
 
   const insightsPage = await get("/admin/insights", manager);
   expect("insights page: demand gap is computed for AWD SUVs", /\d+ customers are looking for AWD\/4WD SUVs, but only \d+ (is|are) in stock/.test(insightsPage.body));
   expect("insights page: aging-inventory insight names real customers", insightsPage.body.includes("Customers matching aging inventory") && insightsPage.body.includes("Aisha Rahman"));
-  expect("analytics page renders charts", (await get("/admin/analytics", manager)).body.includes("Demand vs. supply by vehicle type"));
+  const analytics = (await get("/admin/analytics", manager)).body.replace(/<[^>]+>/g, "|");
+  const total = (label: string) => Number(analytics.match(new RegExp(`${label}\\|+(\\d+)`))?.[1]);
+  expect("analytics page renders charts", analytics.includes("Demand vs. supply by vehicle type") && analytics.includes("Inventory aging"));
+  expect("analytics: total customers matches the database", total("Total customers") === customers.count, `${total("Total customers")} vs ${customers.count}`);
+  expect("analytics: vehicles in inventory matches the database", total("Vehicles in inventory") === vehicles.count, `${total("Vehicles in inventory")} vs ${vehicles.count}`);
 
   type Insight = { result: { count: number; summary: string; suggestedAction: string; customers: { name: string; bestMatch: { label: string } | null }[]; vehicles: { label: string }[]; evidence: { quote: string }[] } };
   const ask = async (query: string) => (await send("/api/insights/query", "POST", manager, { query })).json as unknown as Insight;

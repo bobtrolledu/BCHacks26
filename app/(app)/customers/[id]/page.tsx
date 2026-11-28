@@ -134,9 +134,9 @@ function ProfilePanel({ customer }: { customer: CustomerDetail }) {
         )}
 
         {superseded.length > 0 && (
-          <div className="rounded-md border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs font-medium text-amber-800">Changed over time</p>
-            <p className="mt-0.5 text-xs text-amber-700">
+          <div className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3">
+            <p className="text-xs font-medium text-amber-300">Changed over time</p>
+            <p className="mt-0.5 text-xs text-amber-300">
               The customer said these earlier and later changed their mind. The most recent statement is used.
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -258,7 +258,7 @@ async function CustomerProfile({ params }: { params: Promise<{ id: string }> }) 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="font-heading text-3xl font-medium uppercase tracking-wide text-primary">
           {customer.first_name} {customer.last_name}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Customer since {formatDate(customer.created_at)}</p>

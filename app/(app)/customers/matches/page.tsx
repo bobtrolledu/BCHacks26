@@ -133,7 +133,7 @@ export default function MatchesPage({ searchParams }: PageProps<"/customers/matc
     <>
       <PageHeader
         title="Vehicle matches"
-        description="Opportunities: customers matched to vehicles currently in inventory."
+        description="Your follow-up list. Each row is a customer who fits a vehicle in stock, with the reasons; contact them and update the status."
         actions={<FindMatchesButton />}
       />
       <Suspense fallback={<TableSkeleton rows={1} />}>

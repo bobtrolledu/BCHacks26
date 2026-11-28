@@ -3,11 +3,11 @@ import { humanize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  green: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  amber: "border-amber-200 bg-amber-50 text-amber-700",
-  red: "border-red-200 bg-red-50 text-red-700",
-  blue: "border-blue-200 bg-blue-50 text-blue-700",
-  gray: "border-zinc-200 bg-zinc-50 text-zinc-600",
+  green: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
+  amber: "border-amber-400/30 bg-amber-400/10 text-amber-300",
+  red: "border-red-400/30 bg-red-400/10 text-red-300",
+  blue: "border-blue-400/30 bg-blue-400/10 text-blue-300",
+  gray: "border-border bg-muted text-muted-foreground",
 } as const;
 
 type Tone = keyof typeof TONES;

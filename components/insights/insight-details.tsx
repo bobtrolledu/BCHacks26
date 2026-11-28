@@ -10,9 +10,9 @@ import type { InsightResult } from "@/lib/insights/types";
 export function InsightDetails({ result }: { result: InsightResult }) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="rounded-md border border-blue-200 bg-blue-50 p-3">
-        <p className="text-xs font-medium text-blue-800">Suggested next action</p>
-        <p className="mt-0.5 flex items-start gap-1.5 text-sm text-blue-900">
+      <div className="rounded-md border border-blue-400/30 bg-blue-400/10 p-3">
+        <p className="text-xs font-medium text-blue-300">Suggested next action</p>
+        <p className="mt-0.5 flex items-start gap-1.5 text-sm text-blue-300">
           <ArrowRight className="mt-0.5 size-4 shrink-0" aria-hidden />
           {result.suggestedAction}
         </p>

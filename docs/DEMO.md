@@ -23,7 +23,7 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data, w
 
 | # | Where | What to do | What to say |
 |---|-------|------------|-------------|
-| 1 | **Admin → Overview** | Point at the KPI cards, "Leads requiring attention" and the three insight cards. | "Every number here is computed live: dormant customers nobody is talking to, and vehicles that have sat for months." |
+| 1 | **Admin → Overview** | Point at the four action cards, then "Leads requiring attention" and "Best opportunities to contact". | "This is the manager's to-do list, computed live: buyers nobody has called, matches nobody has contacted, and vehicles that have sat for months. Each card opens the page where you deal with it." |
 | 2 | **Admin → Insights** | Click the first example: *"Find customers who wanted an AWD performance sedan under $80,000 but never purchased"*. | "A manager asks in plain English. The answer is structured: who, which vehicle, the evidence, and what to do next." Point at "Understood as". |
 | 3 | Result list | Click **James Miller**. | "James emailed three months ago. Nobody followed up because we had nothing for him." |
 | 4 | **James's profile** | Click the **AWD** or **BMW** preference chip to show the quote. Scroll to the original email in the timeline. | "Every preference links back to his own words. The original message is never altered." |

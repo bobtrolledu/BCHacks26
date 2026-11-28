@@ -15,7 +15,7 @@ export function NavLinks({ isManager, onNavigate }: { isManager: boolean; onNavi
         .filter((section) => isManager || !section.managerOnly)
         .map((section) => (
           <div key={section.title}>
-            <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-zinc-500">{section.title}</p>
+            <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">{section.title}</p>
             <ul className="flex flex-col gap-0.5">
               {section.items.map(({ href, label, icon: Icon }) => (
                 <li key={href}>
@@ -25,7 +25,7 @@ export function NavLinks({ isManager, onNavigate }: { isManager: boolean; onNavi
                     aria-current={current === href ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                      current === href ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-white",
+                      current === href ? "bg-sidebar-accent text-primary" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                     )}
                   >
                     <Icon className="size-4" aria-hidden />

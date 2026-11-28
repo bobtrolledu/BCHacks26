@@ -92,7 +92,7 @@ export default function InsightsPage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="AI insights"
-        description="Opportunities found automatically in your data, and answers to your own questions."
+        description="Ask a question about your customers and inventory, or start from an opportunity found for you. Every answer lists its evidence."
       />
       <section aria-labelledby="proactive-heading" className="-mt-6">
         <h2 id="proactive-heading" className="mb-3 text-sm font-medium text-muted-foreground">Found for you, from live data</h2>

@@ -35,7 +35,7 @@ export function TaskList({ tasks }: { tasks: TaskItem[] }) {
   return (
     <ul className="flex flex-col gap-2">
       {tasks.map((task) => (
-        <li key={task.id} className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 p-3">
+        <li key={task.id} className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-amber-400/30 bg-amber-400/10 p-3">
           <div className="min-w-0">
             <p className="text-sm font-medium">{task.title}</p>
             {task.description && <p className="mt-0.5 text-xs text-muted-foreground">{task.description}</p>}

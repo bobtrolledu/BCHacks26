@@ -107,7 +107,7 @@ async function AlertsContent() {
 export default function AlertsPage() {
   return (
     <>
-      <PageHeader title="Customer alerts" description="Saved vehicle preferences that notify the salesperson when inventory matches." />
+      <PageHeader title="Customer alerts" description="Standing requests. Record what a customer is waiting for, and their salesperson is notified when a matching vehicle arrives." />
       <Suspense fallback={<TableSkeleton />}>
         <AlertsContent />
       </Suspense>

@@ -18,7 +18,7 @@ It reads past customer conversations, works out what each customer wanted, match
 
 **Dealership Admin** (`/admin`, managers only)
 
-- Dashboard of live KPIs, leads needing attention and inventory aging.
+- Overview of what needs action today (leads waiting, uncontacted matches, dormant customers, aging vehicles), with totals and trends on a separate Analytics page.
 - AI insights: three computed automatically (customers matching aging stock, high-intent leads going quiet, demand the lot cannot meet), plus answers to the manager's own questions, which can be saved to re-run daily or weekly.
 - Lead management as a table or a board.
 - Inventory with days on the lot and the customers who match each vehicle; add vehicles one at a time or by CSV.

@@ -17,8 +17,8 @@ export function MobileNav({ isManager }: { isManager: boolean }) {
           <Menu className="size-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-64 border-zinc-800 bg-zinc-950 p-4 text-zinc-100">
-        <SheetTitle className="px-3 pb-4 text-lg font-semibold text-white">Deadstock</SheetTitle>
+      <SheetContent side="left" className="w-64 bg-sidebar p-4 text-sidebar-foreground">
+        <SheetTitle className="px-3 pb-4 font-heading text-xl font-semibold uppercase tracking-[0.3em]">Deadstock</SheetTitle>
         <NavLinks isManager={isManager} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>

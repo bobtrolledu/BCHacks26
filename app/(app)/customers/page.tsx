@@ -108,7 +108,7 @@ export default function CustomersPage({ searchParams }: PageProps<"/customers">)
     <>
       <PageHeader
         title="Customers"
-        description="Every customer, with their status, intent and matching vehicles."
+        description="Find any customer and see where they stand. Open one for their conversations, stated preferences and matching vehicles."
         actions={
           <CsvImportDialog
             endpoint="/api/conversations/import"

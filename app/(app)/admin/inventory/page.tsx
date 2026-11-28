@@ -79,7 +79,7 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
                   <TableCell>
                     <span className="tabular-nums">{days}</span>
                     {vehicle.status === "available" && days >= AGING_DAYS && (
-                      <Badge variant="outline" className="ml-2 border-amber-200 bg-amber-50 text-amber-700">Aging</Badge>
+                      <Badge variant="outline" className="ml-2 border-amber-400/30 bg-amber-400/10 text-amber-300">Aging</Badge>
                     )}
                   </TableCell>
                   <TableCell>
@@ -104,7 +104,7 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
     <>
       <PageHeader
         title="Inventory"
-        description="Vehicles in stock, oldest first, with the customers who match each one."
+        description="What is on the lot, oldest first. Open a vehicle's buyers to see which customers it suits."
         actions={
           <div className="flex gap-2">
             <CsvImportDialog

@@ -136,7 +136,7 @@ async function LeadsContent({ searchParams }: { searchParams: Promise<SearchPara
 export default function LeadsPage({ searchParams }: PageProps<"/admin/leads">) {
   return (
     <>
-      <PageHeader title="Lead management" description="Track every lead from first contact to sale. Change a stage to move a lead along." />
+      <PageHeader title="Lead management" description="The sales pipeline. See every lead by stage and who owns it; change a stage to move a lead along." />
       <Suspense fallback={<TableSkeleton />}>
         <LeadsContent searchParams={searchParams} />
       </Suspense>

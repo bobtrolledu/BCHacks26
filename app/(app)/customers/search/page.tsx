@@ -9,7 +9,7 @@ export default function SearchPage() {
     <>
       <PageHeader
         title="Customer search"
-        description="Ask in plain language. Results show the customer's own words as evidence."
+        description="Find customers by what they said they want. Ask in plain language; every result shows the customer's own words as evidence."
       />
       <CustomerSearch />
     </>
