@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { LoginForm } from "./login-form";
@@ -16,6 +17,12 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <LoginForm />
+          <p className="mt-4 border-t pt-4 text-center text-sm text-muted-foreground">
+            Shopping for a vehicle?{" "}
+            <Link href="/shop" className="font-medium text-primary underline-offset-4 hover:underline">
+              Explore public listings
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>

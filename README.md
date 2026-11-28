@@ -25,6 +25,12 @@ It reads past customer conversations, works out what each customer wanted, match
 - Three automations with a full run history.
 - Analytics charts.
 
+**Shopper Marketplace** (`/shop`, no sign-in)
+
+- Guest shoppers save a browser-linked profile without an account and receive semantic matches from participating dealerships.
+- Dealership managers explicitly publish available inventory from Admin → Inventory; sold or unavailable vehicles are excluded.
+- The public search returns only marketplace-safe vehicle and dealership fields, never CRM customer or conversation data.
+
 A walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Tech stack
@@ -34,6 +40,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 ## Setup
 
 **Prerequisites:** Node.js 22 or newer, a hosted [Supabase](https://supabase.com) project, and an OpenAI API key.
+
+For public shopping, enable anonymous sign-ins in the Supabase Auth settings. Shoppers are not asked to sign in; this creates a private browser identity so profile data can remain owner-scoped by RLS.
 
 1. Install dependencies:
 
@@ -114,14 +122,15 @@ lib/validation/   Zod schemas for API input and CSV rows
 lib/ai/           OpenAI wrapper, prompts, extraction validation, embeddings, summaries
 lib/profile/      Deterministic profile aggregation from stored preferences
 lib/matching/     Deterministic matching engine: normalization, weights, scoring, explanations
-lib/search/       Hybrid search: structured filters, vectors and keywords
+lib/search/       Hybrid CRM search: structured filters, vectors and keywords
+lib/marketplace/  Guest shopper profiles and public cross-dealership search
 lib/insights/     Proactive insights, demand gaps, manager questions, saved insights
 lib/automations/  Rule-based automation engine
 scripts/          Seed data, database checks, smoke test, AI batch and evaluation
 supabase/         SQL migrations
 ```
 
-**How a request flows:** pages read through the signed-in user's Supabase client, so Row Level Security applies to every query. Writes go through route handlers, which authenticate, validate with Zod, and return typed JSON errors.
+**How a request flows:** dealership pages read through the signed-in user's Supabase client, so Row Level Security applies to every query. Writes go through route handlers, which authenticate, validate with Zod, and return typed JSON errors. Shopper pages create a Supabase anonymous session without an interactive sign-in; RLS binds profiles to that browser identity. Public matching returns only explicitly published inventory fields and never touches CRM customer or conversation data.
 
 ### The AI extracts; plain code decides
 

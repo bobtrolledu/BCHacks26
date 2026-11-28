@@ -8,12 +8,13 @@ This plan turns the Deadstock roadmap into concrete build steps. It settles the 
 
 ## Build status
 
-All nine phases (0–8) are built, each on its own branch (`phase-1-database` … `phase-8-polish`), stacked in order.
+Phases 0–9 are built, each on its own branch, stacked in order.
 
 | Phase | Status |
 |-------|--------|
-| 0–3, 5–8 | Built and verified by unit tests, `verify:db` and the smoke test |
+| 0–3, 5–9 | Built and verified by unit tests, `verify:db` and the smoke test |
 | 4 (AI) | Built. The rule-based fallbacks are verified. The live OpenAI paths are **not yet verified** because the account had no credits; run `npm run check:ai`, `npm run process:all` and `npm run eval:extraction` once credits are added |
+| 10 (Shopper Marketplace) | Implemented on `phase-10-customer-marketplace`; migrations `00005`–`00007` were restored from their sources and `00008` was applied to the linked production project |
 
 Decisions made during the build that differ from the original plan below:
 
@@ -24,6 +25,8 @@ Decisions made during the build that differ from the original plan below:
 - **D25:** Seeded opportunities are scored by the matching engine at seed time, not hand-written.
 - **D26:** `/customers/matches` lists saved opportunities, with a "Find new matches" button. Live, unsaved matches appear on the customer profile and in the inventory "buyers" panel.
 - **D27:** Light and dark themes sharing a gold accent and condensed uppercase headings, defined as tokens in `app/globals.css`; charts and badges read the tokens. Dark is the default. A toggle in the top-right corner switches the `dark` class on `<html>` and saves the choice in the browser; a small script in the root layout applies it before first paint. Each page has one job: Overview is the manager's action list (four counts that link to where the work is done, plus two lists), and totals, the aging chart and trends live on Analytics. Insight cards appear only on Insights and run history only on Automations.
+- **D28:** Public shoppers use a separate `/shop` experience and profile store. Supabase anonymous auth silently creates a browser identity so profile rows can use owner-scoped RLS; profiles expire after one year and can be deleted without interactive sign-in.
+- **D29:** Cross-dealership inventory is opt-in. Managers publish vehicles from Admin → Inventory; a security-definer search function returns only safe fields for published, currently available vehicles and never searches CRM conversations or customer profiles.
 
 ## 0. Current state and prerequisites
 
@@ -294,6 +297,15 @@ Every phase ends with this **definition of done**:
 7. Write the README: setup, env vars, scripts, architecture summary.
 8. Deploy to Vercel (needs your approval and account), set the env vars, and add the cron.
 
+### Phase 10 — Public shopper marketplace
+1. Add `/shop`, a sign-in-free shopper experience for a browser-saved profile, preference editing and semantic vehicle recommendations across dealerships.
+2. Keep guest profiles separate from CRM customers. Use an internal anonymous Supabase session (no sign-in UI), owner-scoped RLS, rate-limited profile/search requests, one-year expiry and profile deletion.
+3. Add `marketplace_listings` as an explicit opt-in boundary. Managers publish available vehicles from Admin → Inventory; a trigger prevents cross-dealership listing references.
+4. Expose a security-definer search function that returns only a small allowlist of public vehicle fields plus dealership name, filters out unavailable inventory and applies budget/body/drivetrain constraints before semantic ranking.
+5. Keep local migration sources aligned with the linked Supabase project's migration history. Migrations `00005`–`00007` were restored and `00008_marketplace.sql` was applied; production verification confirmed the marketplace tables and search function exist. Refresh generated types, run typecheck/lint/tests/build, and verify listing privacy with both anon and cross-dealership manager clients.
+
+**Done when:** guests can save, revisit, update and delete a profile without signing in; published vehicles from multiple dealerships appear by semantic relevance; unpublished and unavailable vehicles never appear; dealership CRM records remain inaccessible.
+
 ---
 
 ## 6. Schedule and cut line
@@ -309,6 +321,8 @@ Every phase ends with this **definition of done**:
 | 6 Admin + insights | 2.5 h | 13.75 | Essential |
 | 7 Leads + automations | 2 h | 15.75 | High |
 | 8 Polish + demo | 2 h | 17.75 | Essential (demo prep) |
+| 9 Theme clarity | 0.5 h | 18.25 | Medium |
+| 10 Shopper marketplace | 3 h | 21.25 | High |
 
 **If time runs short, cut in this order:** `/admin/analytics` (keep only the dashboard chart) → Kanban view (keep the table) → saved/recurring insights → alert frequency scheduling (keep alerts as saved criteria) → CSV import for conversations (keep manual entry) → automation #3. **Never cut:** S1 end-to-end, evidence-backed explanations, hybrid search.
 

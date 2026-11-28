@@ -4,7 +4,7 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
 /** Sends JSON to one of the app's route handlers and normalizes errors. */
 export async function apiRequest<T = unknown>(
   url: string,
-  method: "POST" | "PATCH" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<ApiResult<T>> {
   try {

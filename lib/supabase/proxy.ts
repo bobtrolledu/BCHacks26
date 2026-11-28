@@ -3,7 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getPublicEnv } from "@/lib/env/public";
 import type { Database } from "@/types/database";
 
-const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PATHS = ["/login", "/shop"];
+const SIGNED_IN_ONLY_PATHS = ["/login"];
 
 /**
  * Refreshes the Supabase session cookie on every request and performs the
@@ -31,6 +32,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   const signedIn = Boolean(data?.claims.sub);
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  const isSignedInOnly = SIGNED_IN_ONLY_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
   const redirectTo = (path: string) => {
     const redirectResponse = NextResponse.redirect(new URL(path, request.url));
@@ -39,7 +41,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   };
 
   if (!signedIn && !isPublic) return redirectTo("/login");
-  if (signedIn && isPublic) return redirectTo("/");
+  if (signedIn && isSignedInOnly) return redirectTo("/");
 
   // Role-based redirects happen here, as real HTTP redirects. Doing them while the
   // page streams makes React report a failed Suspense boundary before the browser moves on.

@@ -1105,6 +1105,106 @@ export type Database = {
           },
         ]
       }
+      marketplace_listings: {
+        Row: {
+          dealership_id: string
+          published_at: string
+          published_by: string
+          vehicle_id: string
+        }
+        Insert: {
+          dealership_id: string
+          published_at?: string
+          published_by: string
+          vehicle_id: string
+        }
+        Update: {
+          dealership_id?: string
+          published_at?: string
+          published_by?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_listings_dealership_id_fkey"
+            columns: ["dealership_id"]
+            isOneToOne: false
+            referencedRelation: "dealerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: true
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_rate_limits: {
+        Row: {
+          owner_id: string
+          request_count: number
+          window_started_at: string
+        }
+        Insert: {
+          owner_id: string
+          request_count: number
+          window_started_at: string
+        }
+        Update: {
+          owner_id?: string
+          request_count?: number
+          window_started_at?: string
+        }
+        Relationships: []
+      }
+      shopper_profiles: {
+        Row: {
+          body_type: string | null
+          created_at: string
+          drivetrain: string | null
+          embedding: string
+          max_price: number | null
+          name: string
+          needs: string
+          owner_id: string
+          expires_at: string
+          updated_at: string
+        }
+        Insert: {
+          body_type?: string | null
+          created_at?: string
+          drivetrain?: string | null
+          embedding: string
+          max_price?: number | null
+          name: string
+          needs: string
+          owner_id: string
+          expires_at?: string
+          updated_at?: string
+        }
+        Update: {
+          body_type?: string | null
+          created_at?: string
+          drivetrain?: string | null
+          embedding?: string
+          max_price?: number | null
+          name?: string
+          needs?: string
+          owner_id?: string
+          expires_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       vehicles: {
         Row: {
           acquired_at: string
@@ -1196,6 +1296,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      consume_marketplace_rate_limit: { Args: never; Returns: boolean }
       current_dealership_id: { Args: never; Returns: string }
       is_manager: { Args: never; Returns: boolean }
       match_embeddings: {
@@ -1220,6 +1321,28 @@ export type Database = {
           conversation_id: string
           customer_id: string
           rank: number
+        }[]
+      }
+      search_marketplace_vehicles: {
+        Args: {
+          match_count?: number
+          min_similarity?: number
+        }
+        Returns: {
+          body_type: string
+          dealership_name: string
+          description: string | null
+          drivetrain: string
+          features: string[]
+          fuel_type: string
+          id: string
+          make: string
+          mileage: number
+          model: string
+          price: number
+          similarity: number
+          trim: string | null
+          year: number
         }[]
       }
     }

@@ -4,6 +4,7 @@ import { Car } from "lucide-react";
 import { AddVehicleDialog } from "@/components/inventory/add-vehicle-dialog";
 import { PotentialBuyersSheet } from "@/components/inventory/potential-buyers-sheet";
 import { VehicleStatusSelect } from "@/components/inventory/vehicle-status-select";
+import { MarketplacePublishToggle } from "@/components/marketplace/publish-toggle";
 import { PageHeader } from "@/components/layout/page-header";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -28,6 +29,11 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
   const filters = vehicleFiltersSchema.parse(params);
   const supabase = await createClient();
   const [vehicles, matches] = await Promise.all([listVehicles(supabase, filters), computeMatches(supabase)]);
+  const listingIds = vehicles.rows.length
+    ? await supabase.from("marketplace_listings").select("vehicle_id").in("vehicle_id", vehicles.rows.map((vehicle) => vehicle.id))
+    : { data: [], error: null };
+  if (listingIds.error) throw new Error(`Could not load public listing status: ${listingIds.error.message}`);
+  const publishedIds = new Set((listingIds.data ?? []).map((listing) => listing.vehicle_id));
 
   const buyerCounts = new Map<string, number>();
   for (const match of matches) buyerCounts.set(match.vehicle.id, (buyerCounts.get(match.vehicle.id) ?? 0) + 1);
@@ -49,6 +55,7 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
               <TableHead>Engine</TableHead>
               <TableHead>Days in inventory</TableHead>
               <TableHead>Potential buyers</TableHead>
+              <TableHead>Public marketplace</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -86,6 +93,13 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
                     {vehicle.status === "available"
                       ? <PotentialBuyersSheet vehicleId={vehicle.id} vehicleLabel={label} count={buyerCounts.get(vehicle.id) ?? 0} />
                       : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  <TableCell>
+                    <MarketplacePublishToggle
+                      vehicleId={vehicle.id}
+                      published={publishedIds.has(vehicle.id)}
+                      available={vehicle.status === "available"}
+                    />
                   </TableCell>
                   <TableCell><VehicleStatusSelect vehicleId={vehicle.id} status={vehicle.status} /></TableCell>
                 </TableRow>
