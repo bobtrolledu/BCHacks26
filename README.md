@@ -69,7 +69,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run db:types` | Regenerate `types/database.ts` from the linked database |
 | `npm run seed` | Reset and load the demo dataset (dealership, users, inventory, customers, conversations) |
 | `npm run verify:db` | Check the seeded data and RLS as a signed-in demo user |
-| `npm run smoke` | HTTP smoke test of every route and the auth rules (dev server must be running) |
+| `npm run smoke` | End-to-end checks over HTTP: routes, auth, search, matching, insights, automations (dev server must be running; changes data) |
+| `npm run test:e2e` | Reseed, run the smoke test, then reseed again so the demo data is clean |
 | `npm run process:all` | Run AI extraction on every conversation, rebuild profiles and generate embeddings (uses OpenAI credits) |
 | `npm run eval:extraction` | Grade the AI extraction against the hand-written seed ground truth |
 
@@ -86,6 +87,7 @@ lib/supabase/   Supabase clients: browser, server (session), admin (service role
 lib/ai/         OpenAI wrapper, prompts, extraction validation, embeddings, profile summaries
 lib/search/     Hybrid customer search: structured filters + vectors + keywords, with a rule-based fallback
 lib/matching/   Deterministic matching engine: normalization, weights, scoring, explanations, opportunity saving
+lib/automations/ Rule-based automation engine and the three templates
 lib/insights/   Proactive insights, demand gaps, manager questions and saved insights
 lib/db/         Typed query helpers for pages
 lib/profile/    Deterministic customer-profile aggregation from stored preferences
@@ -105,6 +107,21 @@ Every customer is scored against every available vehicle by plain, tested code (
 - **Five weighted factors** make up the score out of 100: budget (25), vehicle preferences (25), semantic similarity (20), drivetrain and specs (15), purchase intent (15). The weights live in `lib/matching/weights.ts`.
 - **Vehicle fit and purchase readiness are reported separately**, so a perfect car for a low-intent customer is visible as exactly that.
 - **Every reason cites evidence.** Each reason links to the stored preference and the customer's own words. A match of 80+ is "strong", 65–79 is "good", and anything lower is not shown.
+
+## Automations
+
+Three rule-based templates, managed on the Automations page:
+
+| Automation | Trigger | Action |
+|---|---|---|
+| New inventory match | A vehicle is added | Create opportunities for strong matches; notify the salesperson |
+| Dormant lead recovery | Daily schedule | Create a follow-up task for customers with no contact in 60+ days and no purchase |
+| High-intent customer | A profile is updated | Notify the salesperson; mark open opportunities as priority |
+
+- Every run is logged, including skipped (turned off) and failed runs.
+- Every template is idempotent: running it twice creates nothing new.
+- **Nothing is ever sent to a customer automatically.** Automations only create internal opportunities, tasks and staff notifications.
+- The daily job is `GET /api/cron/automations`, protected by `CRON_SECRET` and scheduled in `vercel.json`. It runs each dealership's work as one of that dealership's managers, so RLS still keeps tenants apart.
 
 ## How the AI is used
 

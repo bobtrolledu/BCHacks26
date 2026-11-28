@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { runAutomation } from "@/lib/automations/engine";
 import type { Database } from "@/types/database";
 import { AiError } from "./openai";
 import { embedConversation, processConversation } from "./process";
@@ -17,7 +18,8 @@ export interface IngestOutcome {
 
 /**
  * Runs the full AI pipeline for one saved conversation: extract preferences,
- * rebuild the customer's profile and embed the text. Failures in the AI
+ * rebuild the customer's profile, embed the text, and trigger the high-intent
+ * automation when the customer's intent has just become high. Failures in the AI
  * provider are reported, not thrown, because the source record is already safe.
  */
 export async function analyzeConversation(db: Db, conversationId: string): Promise<IngestOutcome> {
@@ -27,12 +29,13 @@ export async function analyzeConversation(db: Db, conversationId: string): Promi
     await embedConversation(db, conversationId).catch((error: unknown) => {
       console.error("[ingest.embed]", error instanceof Error ? error.message : error);
     });
-    return {
-      analyzed: true,
-      preferencesFound: result.preferencesStored,
-      intentBecameHigh: row.purchase_intent === "high" && previousIntent !== "high",
-      warning: null,
-    };
+    const intentBecameHigh = row.purchase_intent === "high" && previousIntent !== "high";
+    if (intentBecameHigh) {
+      await runAutomation(db, row.dealership_id, "high_intent_customer", {
+        type: "event", ref: `customer:${result.customerId}`, customerIds: [result.customerId],
+      });
+    }
+    return { analyzed: true, preferencesFound: result.preferencesStored, intentBecameHigh, warning: null };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     console.error("[ingest.analyze]", error.message);

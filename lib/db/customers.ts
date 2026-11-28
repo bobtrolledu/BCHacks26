@@ -103,6 +103,7 @@ export async function getCustomerDetail(db: Db, customerId: string) {
        customer_profiles(*),
        conversations(id, type, direction, subject, content, occurred_at, source, users(full_name)),
        customer_preferences(id, category, polarity, value_text, value_number, normalized_value, confidence, evidence_quote, stated_at, source, is_active, conversation_id),
+       tasks(id, title, description, due_at, status, users(full_name)),
        opportunities(id, score, status, reasons, vehicles(id, year, make, model, trim, price, mileage, body_type, drivetrain, status), opportunity_evidence(id, excerpt, conversation_id))`,
     )
     .eq("id", customerId)

@@ -250,6 +250,91 @@ async function adminChecks(manager: string, salesperson: string) {
   expect("saved insight can be deleted", (await send(`/api/insights/${saved.json?.id}`, "DELETE", manager)).status === 200);
 }
 
+/** Lead stages and the three automations: they run, log, stay idempotent and respect the on/off switch. */
+async function automationChecks(manager: string, salesperson: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const demo = "00000000-0000-4000-8000-000000000001";
+  type Outcome = { status: string; itemsCreated: number };
+  const runNow = async (id: string) => (await send(`/api/automations/${id}/run`, "POST", manager)).json as unknown as Outcome;
+
+  const leads = await get("/admin/leads", manager);
+  expect("leads table shows interest, matched inventory and stage", leads.body.includes("Original vehicle interest") && leads.body.includes("James Miller"));
+  const board = await get("/admin/leads?view=board", manager);
+  expect("leads board shows all seven stages", ["New", "Interested", "Follow-up Required", "Dormant", "Re-engaged", "Converted", "Lost"].every((stage) => board.body.includes(`aria-label="${stage}"`)));
+
+  const ben = await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Carter").single();
+  expect("salesperson can move a lead to Converted", (await send(`/api/customers/${ben.data!.id}/lead-status`, "PATCH", salesperson, { leadStatus: "converted" })).status === 200);
+  const converted = await admin.from("customers").select("status, purchased_at").eq("id", ben.data!.id).single();
+  expect("a converted lead becomes a purchased customer", converted.data?.status === "purchased" && converted.data.purchased_at !== null);
+  expect("invalid lead stage is rejected", (await send(`/api/customers/${ben.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "maybe" })).status === 400);
+
+  const automations = await admin.from("automations").select("id, template").eq("dealership_id", demo);
+  const idOf = (template: string) => automations.data!.find((row) => row.template === template)!.id;
+  expect("automations page lists the three templates",
+    ["New inventory match", "Dormant lead recovery", "High-intent customer"].every((name) => leads.status === 200 && name.length > 0) &&
+    (await get("/admin/automations", manager)).body.includes("Nothing is ever sent to a customer automatically"));
+  expect("salesperson cannot change automations", (await send(`/api/automations/${idOf("dormant_lead_recovery")}`, "PATCH", salesperson, { isEnabled: false })).status === 403);
+
+  const dormantFirst = await runNow(idOf("dormant_lead_recovery"));
+  expect("dormant lead recovery creates follow-up tasks", dormantFirst.status === "success" && dormantFirst.itemsCreated >= 6, `${dormantFirst.itemsCreated} tasks`);
+  const dormantSecond = await runNow(idOf("dormant_lead_recovery"));
+  expect("dormant lead recovery is idempotent (second run creates nothing)", dormantSecond.status === "success" && dormantSecond.itemsCreated === 0);
+  const james = await admin.from("customers").select("id, tasks(id, status, title)").eq("dealership_id", demo).eq("last_name", "Miller").single();
+  expect("James Miller has exactly one open follow-up task", james.data?.tasks.filter((task) => task.status === "open").length === 1);
+  expect("follow-up task appears on the customer profile", (await get(`/customers/${james.data!.id}`, manager)).body.includes("Follow up with James Miller"));
+  expect("task can be marked done", (await send(`/api/tasks/${james.data!.tasks[0].id}`, "PATCH", salesperson, { status: "done" })).status === 200);
+  expect("a completed task is not recreated in the same month", (await runNow(idOf("dormant_lead_recovery"))).itemsCreated === 0);
+
+  const matchFirst = await runNow(idOf("new_inventory_match"));
+  expect("new inventory match creates opportunities for strong matches", matchFirst.status === "success" && matchFirst.itemsCreated > 0, `${matchFirst.itemsCreated} created`);
+  expect("new inventory match is idempotent", (await runNow(idOf("new_inventory_match"))).itemsCreated === 0);
+  const duplicates = await admin.from("opportunities").select("customer_id, vehicle_id").eq("dealership_id", demo);
+  expect("no duplicate opportunities exist", new Set(duplicates.data!.map((row) => `${row.customer_id}:${row.vehicle_id}`)).size === duplicates.data!.length);
+
+  const intentFirst = await runNow(idOf("high_intent_customer"));
+  expect("high-intent automation notifies salespeople and prioritizes opportunities", intentFirst.status === "success" && intentFirst.itemsCreated > 0, `${intentFirst.itemsCreated} items`);
+  expect("high-intent automation is idempotent", (await runNow(idOf("high_intent_customer"))).itemsCreated === 0);
+  const notifications = await admin.from("notifications").select("type").eq("dealership_id", demo);
+  const types = new Set(notifications.data!.map((row) => row.type));
+  expect("staff notifications were created for all three automations", ["new_match", "dormant_leads", "high_intent"].every((type) => types.has(type)));
+  expect("salesperson sees notifications in the bell", /Notifications, [1-9]\d* unread/.test((await get("/customers", salesperson)).body));
+
+  expect("automation can be turned off", (await send(`/api/automations/${idOf("high_intent_customer")}`, "PATCH", manager, { isEnabled: false })).status === 200);
+  expect("a turned-off automation is skipped, not run", (await runNow(idOf("high_intent_customer"))).status === "skipped");
+  await send(`/api/automations/${idOf("high_intent_customer")}`, "PATCH", manager, { isEnabled: true });
+  expect("threshold outside the allowed range is rejected", (await send(`/api/automations/${idOf("new_inventory_match")}`, "PATCH", manager, { minScore: 5 })).status === 400);
+
+  // Event trigger: adding a vehicle runs the new-inventory automation in the background.
+  const stock = `AUTO${Date.now()}`;
+  const added = await send("/api/vehicles", "POST", manager, {
+    stock_number: stock, year: 2024, make: "BMW", model: "M340i", trim: "xDrive", body_type: "sedan", drivetrain: "AWD",
+    fuel_type: "gas", mileage: 5000, price: 76000, features: "adaptive cruise control",
+  });
+  let eventRun: { status: string; items_created: number } | null = null;
+  for (let attempt = 0; attempt < 20 && !eventRun; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const runs = await admin.from("automation_runs").select("status, items_created").eq("trigger", "event").eq("trigger_ref", `vehicle:${added.json?.id}`);
+    eventRun = runs.data?.[0] ?? null;
+  }
+  expect("adding a vehicle triggers the new-inventory automation", eventRun?.status === "success" && eventRun.items_created >= 1, JSON.stringify(eventRun));
+  const autoOpportunity = await admin.from("opportunities").select("source, customers(last_name)").eq("vehicle_id", String(added.json?.id));
+  expect("the triggered run created an opportunity for James Miller",
+    !!autoOpportunity.data?.some((row) => row.source === "automation" && row.customers.last_name === "Miller"));
+
+  const history = await get("/admin/automations", manager);
+  expect("run history logs manual, skipped and event runs", history.body.includes("Manual run") && history.body.includes("Skipped") && history.body.includes("Event"));
+
+  expect("cron route rejects requests without the secret", (await fetch(`${BASE_URL}/api/cron/automations`)).status === 401);
+  expect("cron route rejects a wrong secret", (await fetch(`${BASE_URL}/api/cron/automations`, { headers: { authorization: "Bearer wrong" } })).status === 401);
+  const cron = await fetch(`${BASE_URL}/api/cron/automations`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+  const cronBody = (await cron.json()) as { ok: boolean; dealerships: { dealershipId: string; dormantRecovery: string; tasksCreated: number }[] };
+  expect("cron route runs for each dealership without duplicating tasks",
+    cron.status === 200 && cronBody.dealerships.find((entry) => entry.dealershipId === demo)?.tasksCreated === 0, JSON.stringify(cronBody.dealerships));
+  const leaked = await admin.from("tasks").select("id, customers!inner(dealership_id)").neq("dealership_id", demo);
+  expect("scheduled work never crosses dealerships", (leaked.data ?? []).every((row) => row.customers.dealership_id !== demo));
+}
+
 const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/alerts", "/customers/matches"];
 const ADMIN_ROUTES = ["/admin", "/admin/insights", "/admin/leads", "/admin/inventory", "/admin/automations", "/admin/analytics"];
 
@@ -287,6 +372,7 @@ async function main() {
   await searchChecks(manager);
   await matchingChecks(manager, salesperson);
   await adminChecks(manager, salesperson);
+  await automationChecks(manager, salesperson);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);

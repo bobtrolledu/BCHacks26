@@ -6,6 +6,7 @@ import { ArrowLeft, Car, Mail, MessageSquare, Phone, StickyNote, type LucideIcon
 import { CreateOpportunityButton } from "@/components/customers/create-opportunity-button";
 import { LogConversationDialog } from "@/components/customers/log-conversation-dialog";
 import { PreferenceChip } from "@/components/customers/preference-chip";
+import { TaskList } from "@/components/customers/task-list";
 import { MatchDetails } from "@/components/inventory/match-details";
 import { ScoreBadge, StatusBadge } from "@/components/shared/badges";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -30,6 +31,24 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm font-medium">{children}</dd>
     </div>
+  );
+}
+
+function OpenTasks({ customer }: { customer: CustomerDetail }) {
+  const open = customer.tasks.filter((task) => task.status === "open");
+  if (open.length === 0) return null;
+  return (
+    <section aria-label="Open follow-up tasks">
+      <TaskList
+        tasks={open.map((task) => ({
+          id: task.id,
+          title: task.title,
+          description: task.description,
+          dueLabel: task.due_at ? `Due ${formatDate(task.due_at)}` : "No due date",
+          assignedTo: task.users?.full_name ?? null,
+        }))}
+      />
+    </section>
   );
 }
 
@@ -244,6 +263,7 @@ async function CustomerProfile({ params }: { params: Promise<{ id: string }> }) 
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Customer since {formatDate(customer.created_at)}</p>
       </div>
+      <OpenTasks customer={customer} />
       <Overview customer={customer} />
       <div className="grid gap-6 xl:grid-cols-2">
         <ProfilePanel customer={customer} />
