@@ -41,8 +41,65 @@ export async function sessionCookie(email: string): Promise<string> {
 
 async function get(path: string, cookie?: string) {
   const response = await fetch(`${BASE_URL}${path}`, { headers: cookie ? { cookie } : {}, redirect: "manual" });
-  const body = await response.text();
+  // React separates adjacent text nodes with empty comments; remove them so text can be matched.
+  const body = (await response.text()).replaceAll("<!-- -->", "");
   return { status: response.status, location: response.headers.get("location") ?? "", body };
+}
+
+async function send(path: string, method: string, cookie: string, body?: unknown) {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: { cookie, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, json: (await response.json().catch(() => null)) as Record<string, unknown> | null };
+}
+
+/** Customer directory, profile, alerts and matches, checked against the seeded scenarios. */
+async function customerIntelligenceChecks(cookie: string) {
+  const list = await get("/customers", cookie);
+  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 38"));
+
+  const search = await get("/customers?q=miller", cookie);
+  const jamesId = search.body.match(/\/customers\/([0-9a-f-]{36})/)?.[1];
+  expect("search by name finds James Miller", search.body.includes("James Miller") && !search.body.includes("Priya Shah") && !!jamesId);
+  expect("status filter narrows the list", (await get("/customers?status=purchased", cookie)).body.includes("Showing 1–1 of 1"));
+  expect("intent + budget filters combine", (await get("/customers?intent=high&budget=over100", cookie)).body.includes("No customers match"));
+  expect("junk filter values are ignored", (await get("/customers?status=bogus&page=abc", cookie)).status === 200);
+
+  const profile = await get(`/customers/${jamesId}`, cookie);
+  expect("profile shows the right customer", profile.body.includes("James Miller") && profile.body.includes("maya") === false);
+  expect("profile shows the M340i recommendation", profile.body.includes("M340i") && profile.body.includes("xDrive"));
+  expect("profile shows evidence from the original email", profile.body.includes("a sporty AWD sedan"));
+  const firstEmail = profile.body.indexOf("No matching inventory for James Miller");
+  const oldestEmail = profile.body.indexOf("Do you have anything like that coming in?");
+  expect("conversations are newest first", firstEmail > -1 && oldestEmail > firstEmail);
+  expect("unknown customer id gives a 404 page", (await get("/customers/00000000-0000-4000-8000-00000000dead", cookie)).body.includes("Page not found"));
+  expect("malformed customer id gives a 404 page", (await get("/customers/not-a-uuid", cookie)).body.includes("Page not found"));
+
+  const invalidAlert = await send("/api/alerts", "POST", cookie, { customerId: jamesId });
+  expect("alert with no criteria is rejected", invalidAlert.status === 400);
+  const consentAlert = await send("/api/alerts", "POST", cookie, { customerId: jamesId, makes: ["BMW"], notifyCustomer: true });
+  expect("direct customer notification is refused without consent", consentAlert.status === 400);
+  const alert = await send("/api/alerts", "POST", cookie, {
+    customerId: jamesId, makes: ["bmw"], bodyTypes: ["sedan"], drivetrains: ["AWD"], budgetMax: 80000,
+  });
+  expect("alert can be created", alert.status === 201 && typeof alert.json?.id === "string");
+  const alerts = await get("/customers/alerts", cookie);
+  expect("saved alert is listed after reload", alerts.body.includes("James Miller") && alerts.body.includes("Up to $80,000"));
+  expect("alert can be paused", (await send(`/api/alerts/${alert.json?.id}`, "PATCH", cookie, { isActive: false })).status === 200);
+  expect("alert can be deleted", (await send(`/api/alerts/${alert.json?.id}`, "DELETE", cookie)).status === 200);
+
+  const matches = await get("/customers/matches", cookie);
+  expect("matches page lists opportunities", matches.body.includes("M340i") && matches.body.includes("Showing 1–13 of 13"));
+  expect("matches can be filtered by status", (await get("/customers/matches?status=contacted", cookie)).body.includes("Showing 1–1 of 1"));
+
+  const badConversation = await send("/api/conversations", "POST", cookie, { customerId: jamesId, type: "call", direction: "inbound", content: "" });
+  expect("empty conversation is rejected", badConversation.status === 400);
+  const foreign = await send("/api/conversations", "POST", cookie, {
+    customerId: "00000000-0000-4000-8000-00000000dead", type: "note", direction: "internal", content: "x",
+  });
+  expect("conversation for an unknown customer is rejected", foreign.status === 404);
 }
 
 const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/alerts", "/customers/matches"];
@@ -77,6 +134,8 @@ async function main() {
 
   const unauthApi = await fetch(`${BASE_URL}/api/notifications`, { method: "PATCH" });
   expect("API rejects signed-out requests with 401", unauthApi.status === 401);
+
+  await customerIntelligenceChecks(manager);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);
