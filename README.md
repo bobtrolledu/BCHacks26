@@ -69,12 +69,16 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run db:types` | Regenerate `types/database.ts` from the linked database |
 | `npm run seed` | Reset and load the demo dataset (dealership, users, inventory, customers, conversations) |
 | `npm run verify:db` | Check the seeded data and RLS as a signed-in demo user |
+| `npm run smoke` | HTTP smoke test of every route and the auth rules (dev server must be running) |
 
 ## Project structure
 
 ```
-app/            Routes (pages + API route handlers)
+app/            Routes: (auth)/login, (app)/customers, (app)/admin, and api/ route handlers
+proxy.ts        Session refresh and sign-in redirect (Next.js 16 name for middleware)
 components/     UI components: ui/ (shadcn), layout/, and domain folders
+lib/auth/       Session lookup, role checks, sign-in and sign-out
+lib/api/        Shared route-handler helpers (auth, validation, error responses)
 lib/env/        Zod-validated environment variables (public vs. server-only)
 lib/supabase/   Supabase clients: browser, server (session), admin (service role)
 lib/matching/   Attribute normalization (AWD, body types, makes)

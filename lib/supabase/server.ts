@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getPublicEnv } from "@/lib/env/public";
 import type { Database } from "@/types/database";
@@ -10,6 +11,8 @@ import type { Database } from "@/types/database";
  * caller dynamic: with Cache Components, render it inside a <Suspense> boundary.
  */
 export async function createClient() {
+  // The Supabase client reads the clock (token expiry), so opt out of prerendering first.
+  await connection();
   const env = getPublicEnv();
   const cookieStore = await cookies();
 
