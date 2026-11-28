@@ -19,10 +19,11 @@ The app has two sides, and each is kept deliberately small.
 - **Insights** (managers): three found automatically (customers matching aging stock, high-intent leads going quiet, demand the lot cannot meet), answers to the manager's own questions that can be saved to re-run, and two trend charts.
 - Three automations with a full run history, reached from the account menu.
 
-**Customer portal** (`/portal`, for car buyers)
+**Customer side** (for car buyers)
 
-- Customers create their own account at `/signup`. A new account becomes a new lead that staff see straight away.
-- **What I want**: one short form (type, budget, brands, fuel, all-wheel drive, timing). It is stored as a message from the customer, so staff see it in the conversation history and it feeds the same matching.
+- **Shop** (`/shop`, public): describe what you need in your own words, with optional budget, body style and drivetrain, and see matching vehicles from the live inventory with photos, a fit score and the reasons. No account is needed to look, and nothing about the visitor is stored.
+- **Saving needs an account.** "Create an account to save" leads to `/signup`; what the visitor entered comes with them and becomes their saved profile. A new account becomes a new lead that staff see straight away.
+- **What I want**: one short form (type, budget, brands, fuel, all-wheel drive, timing). The free-text part is read by the same rules as staff search, so "a Porsche Boxster under $60k" counts without ticking anything. It is stored as a message from the customer, so staff see it in the conversation history and it feeds the same matching.
 - **For you**: vehicles in stock that fit, with the reasons.
 - **All vehicles**: everything for sale, with two filters.
 - **I'm interested**: one button per vehicle. It creates a priority task and a notification for staff and marks the opportunity as interested. Nothing is sent to anyone outside the dealership.
@@ -124,7 +125,8 @@ lib/matching/     Deterministic matching engine: normalization, weights, scoring
 lib/search/       Hybrid search: structured filters, vectors and keywords
 lib/insights/     Proactive insights, demand gaps, manager questions, saved insights
 lib/automations/  Rule-based automation engine
-lib/portal/       Customer portal: the preferences form and the portal's data access
+lib/portal/       Customer portal: the preferences form, turning answers into quoted preferences, and the portal's data access
+lib/marketplace/  Public shop page: the visitor's profile and recommendations for someone with no account
 scripts/          Seed data, database checks, smoke test, AI batch and evaluation
 supabase/         SQL migrations
 ```
@@ -148,6 +150,10 @@ Every customer is scored against every available vehicle by tested code in `lib/
 - **Five weighted factors** make up a score out of 100: budget (25), vehicle preferences (25), semantic similarity (20), drivetrain and specs (15), purchase intent (15). The weights are in `lib/matching/weights.ts`.
 - **Vehicle fit and purchase readiness are reported separately.**
 - **Every reason cites evidence**: the stored preference and the customer's own words. 80 and above is a strong match, 65 to 79 is a good match, and lower scores are not shown.
+
+### Recommendations for shoppers and portal customers
+
+One path serves both. What the person ticked and what they wrote are turned into preferences, each quoting their words, and scored by the matching engine above. When the AI provider is reachable, the similarity between their words and each vehicle's description (embeddings) adjusts the score, and a shopper who names nothing concrete is ranked by that similarity alone. When it is not, matching uses the stated facts only and the page says so.
 
 ### Search
 
@@ -178,14 +184,15 @@ Every run is logged, including skipped and failed ones. Every template is idempo
 - Row Level Security is enabled on every table. A user sees only their own dealership's rows, and `npm run verify:db` proves it with a second dealership.
 - The service-role client is used only by the seed script, the scheduled job, and the customer portal's server code (`lib/portal`, sign-up). The scheduled job does each dealership's work as one of that dealership's managers, so RLS still applies. The portal code scopes every query to the signed-in customer.
 - Manager pages and their API routes are restricted to managers, on the server. Customers are redirected to the portal from every staff page and get a 401 from every staff API; staff get the same from the portal.
+- The shop's search endpoint is public. It returns listing facts only, validates and size-limits its input, and is rate limited per visitor (in memory, per server process).
 - Sign-up never links a new login to an existing customer record. An email already on file is refused, so nobody can claim another customer's history by typing their address.
 - All API input, CSV rows and AI output are validated with Zod.
 
 ## Testing
 
-- `npm test`: 69 unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios against the real inventory, search parsing, rank fusion, demand gaps, CSV parsing, the AI output schemas and the portal form.
+- `npm test`: 80 unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios against the real inventory, search parsing, rank fusion, demand gaps, CSV parsing, the AI output schemas and the portal form.
 - `npm run verify:db`: 23 checks on seeded data and Row Level Security.
-- `npm run smoke`: about 140 end-to-end checks over HTTP, including every route, both staff roles, the customer portal (what a customer can see, do and cannot reach), search, live matching, insights compared against database counts, all three automations and the scheduled job.
+- `npm run smoke`: about 140 end-to-end checks over HTTP, including every route, both staff roles, the customer portal (what a customer can see, do and cannot reach), search, live matching, insights compared against database counts, all three automations and the scheduled job, and the public shop page.
 
 ## Deployment
 
@@ -200,4 +207,6 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 - The portal form replaces only the customer's own earlier portal answers. Preferences staff recorded from other conversations stay until a newer statement contradicts them.
 - **Vehicle photos belong to August Luxury Motorcars** and carry their watermark. They are linked, not copied, which is fine for a demo; a public deployment needs the dealership's permission or its own photos. If a listing is removed from their site its photo stops loading. Three listings had no photos yet and show a plain tile.
 - Days on the lot in the demo inventory are estimates, and vehicles have no equipment lists, so feature preferences are never credited in matching.
+- **Marketplace tables are unused.** The merged marketplace branch added `marketplace_listings`, `shopper_profiles` and a rate-limit table (migration 8, already applied). The shop now uses customer accounts, the `vehicles` table and the shared matching engine instead, so those tables and their functions are not read or written. Every available vehicle appears on the shop page; there is no per-vehicle publish switch.
+- Meaning-based (embedding) scoring on the shop page and in the portal has not run against the real model, for the same reason as the other AI paths.
 - The saved-alerts feature was removed; the `customer_alerts` table remains in the schema but nothing uses it.

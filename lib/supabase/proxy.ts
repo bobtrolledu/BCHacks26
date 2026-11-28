@@ -4,7 +4,8 @@ import { CUSTOMER_ACCOUNT_TYPE } from "@/lib/auth/account-type";
 import { getPublicEnv } from "@/lib/env/public";
 import type { Database } from "@/types/database";
 
-const PUBLIC_PATHS = ["/login", "/signup"];
+/** Reachable signed out. Anyone already signed in is sent to their own area instead. */
+const PUBLIC_PATHS = ["/login", "/signup", "/shop"];
 
 /**
  * Refreshes the Supabase session cookie on every request and performs the

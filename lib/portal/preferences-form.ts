@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BODY_TYPES, FUEL_TYPES, normalizePreferenceValue, type PreferenceCategory } from "@/lib/matching/normalize";
+import { BODY_TYPES, FUEL_TYPES } from "@/lib/matching/normalize";
 
 /** How soon the customer expects to buy, and the purchase intent each answer implies. */
 export const TIMELINES = {
@@ -41,49 +41,3 @@ export type PortalPreferences = z.infer<typeof portalPreferencesSchema>;
 export const EMPTY_PREFERENCES: PortalPreferences = {
   bodyTypes: [], makes: [], fuelTypes: [], budgetMax: null, needsAwd: false, timeline: null, tradeIn: false, notes: "",
 };
-
-export interface PreferenceStatement {
-  category: PreferenceCategory;
-  valueText: string | null;
-  valueNumber: number | null;
-  normalizedValue: string | null;
-  /** The sentence in the saved message that this preference came from. */
-  quote: string;
-}
-
-function joinWords(words: string[]): string {
-  return words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
-}
-
-/**
- * Turns the portal form into the customer's own message plus one preference per
- * answer. Each preference quotes the sentence it came from, so portal answers
- * carry evidence exactly like preferences found in an email or call.
- */
-export function buildPreferenceStatements(form: PortalPreferences): { content: string; statements: PreferenceStatement[] } {
-  const sentences: string[] = [];
-  const statements: PreferenceStatement[] = [];
-  const add = (sentence: string, category: PreferenceCategory, values: (string | number)[]) => {
-    sentences.push(sentence);
-    for (const value of values) {
-      statements.push(typeof value === "number"
-        ? { category, valueText: null, valueNumber: value, normalizedValue: null, quote: sentence }
-        : { category, valueText: value, valueNumber: null, normalizedValue: normalizePreferenceValue(category, value), quote: sentence });
-    }
-  };
-
-  if (form.bodyTypes.length > 0) {
-    add(`Vehicle type I am looking for: ${joinWords(form.bodyTypes.map((type) => BODY_TYPE_LABELS[type]))}.`, "body_type", form.bodyTypes);
-  }
-  if (form.makes.length > 0) add(`Brands I like: ${joinWords(form.makes)}.`, "make", form.makes);
-  if (form.fuelTypes.length > 0) {
-    add(`Fuel type I would like: ${joinWords(form.fuelTypes.map((fuel) => FUEL_LABELS[fuel].toLowerCase()))}.`, "fuel_type", form.fuelTypes);
-  }
-  if (form.needsAwd) add("I need all-wheel drive.", "drivetrain", ["AWD"]);
-  if (form.budgetMax !== null) add(`My budget is up to $${form.budgetMax.toLocaleString("en-US")}.`, "budget_max", [form.budgetMax]);
-  if (form.timeline) sentences.push(`When I plan to buy: ${TIMELINES[form.timeline].label.toLowerCase()}.`);
-  if (form.tradeIn) sentences.push("I have a vehicle to trade in.");
-  if (form.notes) sentences.push(form.notes);
-
-  return { content: sentences.join(" "), statements };
-}

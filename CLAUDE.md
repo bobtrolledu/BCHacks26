@@ -4,7 +4,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 - **Full plan:** [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). It contains the architecture decisions D1–D18, the schema, the seed scenarios S1–S11 and phases 0–8. Read the section for the current phase before starting work.
 - **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, Recharts. Don't add frameworks without a written reason.
-- **Two sides:** the staff app (`/customers/*` for everyone, `/admin/*` for managers; five nav items in total) and the customer portal (`/portal/*`, for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
+- **Two sides:** the staff app (`/customers/*` for everyone, `/admin/*` for managers; five nav items in total) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
 
 ## Next.js 16 notes
 
@@ -59,7 +59,7 @@ The repo will receive an AI-assisted technical review in six areas. Every change
 ### 4. Software architecture: clear parts, each with one job
 - `app/`: routes and UI composition only. Reads happen in Server Components; writes go through `app/api` route handlers.
 - `components/`: presentational components, grouped by domain. No data access here.
-- `lib/supabase`: database clients. `lib/db`: typed queries. `lib/ai`: LLM and embeddings. `lib/matching`: deterministic scoring. `lib/search`: hybrid search. `lib/insights`, `lib/automations`: business workflows. `lib/portal`: the customer portal's form logic and data access.
+- `lib/supabase`: database clients. `lib/db`: typed queries. `lib/ai`: LLM and embeddings. `lib/matching`: deterministic scoring. `lib/search`: hybrid search. `lib/insights`, `lib/automations`: business workflows. `lib/portal`: the customer portal's form logic and data access. `lib/marketplace`: the public shop page's profile and recommendations.
 - Keep AI separate from business logic: the AI extracts and words things; plain code filters, scores and decides.
 - Original conversations are immutable. Preferences derived from them keep their source conversation, confidence and quote.
 

@@ -1,14 +1,15 @@
 import "server-only";
 import { z } from "zod";
 import type { PortalCustomer } from "@/lib/auth/session";
+import { profileEmbeddingText, storeEmbeddings } from "@/lib/ai/embed";
+import { AiError } from "@/lib/ai/openai";
 import { BODY_TYPES } from "@/lib/matching/normalize";
 import { computeMatches, saveOpportunity, type MatchRecord } from "@/lib/matching/run";
 import { rebuildCustomerProfile } from "@/lib/profile/rebuild";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/types/database";
-import {
-  EMPTY_PREFERENCES, TIMELINES, buildPreferenceStatements, portalPreferencesSchema, type PortalPreferences,
-} from "./preferences-form";
+import { EMPTY_PREFERENCES, TIMELINES, portalPreferencesSchema, type PortalPreferences } from "./preferences-form";
+import { buildPreferenceStatements } from "./statements";
 
 /**
  * Data access for the customer portal. Portal logins have no table access under
@@ -91,13 +92,18 @@ export async function listPortalMakes(customer: PortalCustomer): Promise<string[
 
 /**
  * Saves the portal form as an inbound message from the customer, with one
- * preference per answer, then rebuilds their profile. The message is kept
+ * preference per answer (ticked or written in their own words), then rebuilds
+ * their profile and its embedding. The message is kept
  * forever like any conversation; the customer's earlier portal answers are
  * replaced, while anything staff recorded from other conversations is untouched.
  */
 export async function savePortalPreferences(customer: PortalCustomer, form: PortalPreferences): Promise<void> {
   const db = createAdminClient();
-  const { content, statements } = buildPreferenceStatements(form);
+  const stock = await db.from("vehicles").select("make, model").eq("dealership_id", customer.dealershipId);
+  if (stock.error) throw new Error(`Could not load the inventory: ${stock.error.message}`);
+  // Brands and models in stock let the free-text part be read for names like "Boxster".
+  const vocabulary = { makes: [...new Set(stock.data.map((row) => row.make))], models: [...new Set(stock.data.map((row) => row.model))] };
+  const { content, statements } = buildPreferenceStatements(form, vocabulary);
   const now = new Date().toISOString();
 
   const previous = await db.from("conversation_extractions").select("id, conversations!inner(customer_id)")
@@ -134,7 +140,15 @@ export async function savePortalPreferences(customer: PortalCustomer, form: Port
     if (inserted.error) throw new Error(`Could not save your preferences: ${inserted.error.message}`);
   }
 
-  await rebuildCustomerProfile(db, customer.id, { source: "manual" });
+  const { row } = await rebuildCustomerProfile(db, customer.id, { source: "manual" });
+
+  // Store the profile's embedding so matching can also weigh meaning. Best effort: without the AI provider, matching uses the stated facts alone.
+  try {
+    await storeEmbeddings(db, [{ type: "customer_profile", sourceId: customer.id, dealershipId: customer.dealershipId, text: profileEmbeddingText(row) }]);
+  } catch (error) {
+    if (!(error instanceof AiError)) throw error;
+    console.error("[portal.embed]", error.message);
+  }
 }
 
 export type ContactRequestResult = { ok: true; alreadyRequested: boolean } | { ok: false; reason: "not_found" };

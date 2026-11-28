@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/api/client";
+import { SHOPPER_DRAFT_KEY, shopperProfileSchema, toPortalPreferences } from "@/lib/marketplace/profile";
 import { BODY_TYPES, FUEL_TYPES } from "@/lib/matching/normalize";
 import { BODY_TYPE_LABELS, FUEL_LABELS, TIMELINES, type PortalPreferences, type Timeline } from "@/lib/portal/preferences-form";
 import { cn } from "@/lib/utils";
@@ -41,8 +42,40 @@ function Chips<T extends string>({ legend, options, selected, onToggle }: {
 
 const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
-/** The one form a customer fills in to say what they want. Nothing is required; they answer what they know. */
+const noSubscription = () => () => {};
+
+function readShopperDraft(): string | null {
+  try {
+    return sessionStorage.getItem(SHOPPER_DRAFT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one form a customer fills in to say what they want. A visitor who
+ * described their needs on the shop page before signing up finds that here,
+ * ready to save; the draft is read after the page loads because it lives in the
+ * browser, and the form restarts with it.
+ */
 export function PreferencesForm({ initial, makes }: { initial: PortalPreferences; makes: string[] }) {
+  const stored = useSyncExternalStore(noSubscription, readShopperDraft, () => null);
+  let draft: PortalPreferences | null = null;
+  if (stored) {
+    try {
+      const parsed = shopperProfileSchema.safeParse(JSON.parse(stored));
+      if (parsed.success) draft = toPortalPreferences(parsed.data);
+    } catch {
+      // Not a usable draft; show the saved answers.
+    }
+  }
+  return draft
+    ? <Form key="draft" initial={{ ...initial, ...draft }} makes={makes} broughtOver />
+    : <Form key="saved" initial={initial} makes={makes} broughtOver={false} />;
+}
+
+/** Nothing is required; the customer answers what they know. */
+function Form({ initial, makes, broughtOver }: { initial: PortalPreferences; makes: string[]; broughtOver: boolean }) {
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [pending, startTransition] = useTransition();
@@ -56,6 +89,11 @@ export function PreferencesForm({ initial, makes }: { initial: PortalPreferences
         toast.error(result.error);
         return;
       }
+      try {
+        sessionStorage.removeItem(SHOPPER_DRAFT_KEY);
+      } catch {
+        // Storage can be blocked; the draft then just stays until the tab closes.
+      }
       toast.success("Saved. Here is what fits.");
       router.push("/portal");
       router.refresh();
@@ -64,6 +102,11 @@ export function PreferencesForm({ initial, makes }: { initial: PortalPreferences
 
   return (
     <form onSubmit={save} className="flex max-w-2xl flex-col gap-7">
+      {broughtOver && (
+        <p className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+          We brought over what you told us while browsing. Check it, add anything you like, and save.
+        </p>
+      )}
       <Chips
         legend="What kind of vehicle?" selected={form.bodyTypes} onToggle={(value) => set("bodyTypes", toggle(form.bodyTypes, value))}
         options={BODY_TYPES.map((value) => ({ value, label: BODY_TYPE_LABELS[value] }))}

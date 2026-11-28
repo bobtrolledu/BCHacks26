@@ -38,7 +38,8 @@ export interface MatchScope {
   minScore?: number;
 }
 
-function cosine(a: number[], b: number[]): number {
+/** Cosine similarity of two embedding vectors, 0 when either is empty. */
+export function cosine(a: number[], b: number[]): number {
   let dot = 0;
   let normA = 0;
   let normB = 0;

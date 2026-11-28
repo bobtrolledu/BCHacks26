@@ -242,6 +242,40 @@ async function adminChecks(manager: string, salesperson: string) {
   expect("saved insight can be deleted", (await send(`/api/insights/${saved.json?.id}`, "DELETE", manager)).status === 200);
 }
 
+/** The public shop page: anyone can get recommendations from the live inventory; saving needs an account. */
+async function shopChecks(manager: string) {
+  type Shop = { vehicles: { title: string; bodyType: string; price: number; score: number | null; reasons: string[]; imageUrl: string | null; dealershipName: string }[]; usedSemantic: boolean };
+  const search = async (body: unknown) => await send("/api/marketplace/search", "POST", "", body);
+
+  const page = await get("/shop");
+  expect("signed-out visitor can open the shop page", page.status === 200 && page.body.includes("What are you looking for?"));
+  expect("shop page offers an account instead of anonymous saving", page.body.includes("Create account") && !page.body.includes("No account or sign-in required"));
+
+  const sedan = await search({ needs: "A sporty AWD sedan with real performance. I like Mercedes and BMW.", maxPrice: 100000, bodyType: "sedan", drivetrain: "AWD" });
+  const sedans = (sedan.json as unknown as Shop).vehicles;
+  expect("shop recommends real inventory for a described need", sedan.status === 200 && sedans.length > 0 && sedans[0].title.includes("C-Class"), sedans[0]?.title);
+  expect("shop results respect the stated type and budget", sedans.every((vehicle) => vehicle.bodyType === "sedan" && vehicle.price <= 110000));
+  expect("shop results carry a score, reasons, a photo and the dealership",
+    sedans[0].score !== null && sedans[0].reasons.some((reason) => reason.startsWith("You asked")) && sedans.some((vehicle) => vehicle.imageUrl)
+      && sedans[0].dealershipName === "Cascade Auto Group");
+
+  const words = (await search({ needs: "Something fun for summer, a Porsche Boxster convertible under $60k would be ideal.", maxPrice: null, bodyType: null, drivetrain: null })).json as unknown as Shop;
+  expect("shop reads brand, model, type and budget from plain words",
+    words.vehicles[0]?.title.includes("Boxster") && words.vehicles.every((vehicle) => vehicle.bodyType === "convertible"), words.vehicles[0]?.title);
+
+  expect("too-short description is rejected", (await search({ needs: "car", maxPrice: null, bodyType: null, drivetrain: null })).status === 400);
+  expect("unknown body style is rejected", (await search({ needs: "A nice family vehicle please", maxPrice: null, bodyType: "spaceship", drivetrain: null })).status === 400);
+  expect("saving preferences without an account is refused",
+    (await send("/api/portal/preferences", "POST", "", { bodyTypes: ["sedan"], makes: [], fuelTypes: [], budgetMax: null, needsAwd: false, timeline: null, tradeIn: false, notes: "" })).status === 401);
+  expect("signed-in staff are sent away from the shop page", (await get("/shop", manager)).status === 307);
+
+  let limited = false;
+  for (let attempt = 0; attempt < 14 && !limited; attempt += 1) {
+    limited = (await search({ needs: "Any reasonable convertible", maxPrice: null, bodyType: null, drivetrain: null })).status === 429;
+  }
+  expect("public search is rate limited", limited);
+}
+
 /** The customer portal: what a signed-in customer can see and do, and what they cannot reach. */
 async function portalChecks(manager: string) {
   const { createClient } = await import("@supabase/supabase-js");
@@ -270,13 +304,14 @@ async function portalChecks(manager: string) {
 
   const blank = { bodyTypes: [], makes: [], fuelTypes: [], budgetMax: null, needsAwd: false, timeline: null, tradeIn: false, notes: "" };
   expect("empty preferences are rejected", (await send("/api/portal/preferences", "POST", customer, blank)).status === 400);
-  const wanted = { ...blank, bodyTypes: ["sedan"], makes: ["Mercedes-Benz"], budgetMax: 100000, needsAwd: true, timeline: "this_month" };
+  const wanted = { ...blank, bodyTypes: ["sedan"], makes: ["Mercedes-Benz"], budgetMax: 100000, needsAwd: true, timeline: "this_month", notes: "Ideally a C-Class with a hybrid drivetrain." };
   expect("customer can save what they want", (await send("/api/portal/preferences", "POST", customer, wanted)).status === 200);
   expect("saving again replaces the earlier answers", (await send("/api/portal/preferences", "POST", customer, { ...wanted, budgetMax: 110000 })).status === 200);
   const portalPreferences = await admin.from("customer_preferences").select("category, value_number, conversations!inner(subject)")
     .eq("customer_id", james.id).eq("conversations.subject", "Customer portal: what I am looking for");
-  expect("portal answers are stored once, with the latest budget",
-    portalPreferences.data?.length === 4 && portalPreferences.data.some((row) => row.category === "budget_max" && row.value_number === 110000),
+  expect("portal answers are stored once, with the latest budget and what the free text names",
+    portalPreferences.data?.length === 6 && portalPreferences.data.some((row) => row.category === "budget_max" && row.value_number === 110000)
+      && portalPreferences.data.some((row) => row.category === "model") && portalPreferences.data.some((row) => row.category === "fuel_type"),
     `${portalPreferences.data?.length} rows`);
   const profile = await admin.from("customer_profiles").select("purchase_intent, budget_max").eq("customer_id", james.id).single();
   expect("the customer's profile reflects their portal answers", profile.data?.purchase_intent === "high" && profile.data.budget_max === 110000);
@@ -418,6 +453,7 @@ async function main() {
   await adminChecks(manager, salesperson);
   await automationChecks(manager, salesperson);
   await portalChecks(manager);
+  await shopChecks(manager);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);

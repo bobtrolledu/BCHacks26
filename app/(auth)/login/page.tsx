@@ -18,7 +18,9 @@ export default function LoginPage() {
         <CardContent>
           <LoginForm />
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Shopping for a vehicle? <Link href="/signup" className="font-medium text-primary hover:underline">Create a customer account</Link>
+            Shopping for a vehicle? <Link href="/shop" className="font-medium text-primary hover:underline">See what fits you</Link>
+            {" or "}
+            <Link href="/signup" className="font-medium text-primary hover:underline">create an account</Link>
           </p>
         </CardContent>
       </Card>
