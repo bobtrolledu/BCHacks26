@@ -102,6 +102,38 @@ async function customerIntelligenceChecks(cookie: string) {
   expect("conversation for an unknown customer is rejected", foreign.status === 404);
 }
 
+/** Natural-language search. Passes with or without the AI provider (rule-based fallback). */
+async function searchChecks(cookie: string) {
+  type Search = { results: { name: string; evidence: { quote: string }[] }[]; understoodAs: string[]; criteria: { parsedBy: string } };
+  const search = async (query: string) => (await send("/api/search", "POST", cookie, { query })).json as unknown as Search;
+
+  const demo = await search("Find customers who wanted an AWD performance sedan under $80,000 but never purchased");
+  console.log(`      (question interpreted by: ${demo.criteria.parsedBy})`);
+  const names = demo.results.map((result) => result.name);
+  expect("demo search finds James Miller", names.includes("James Miller"), names.slice(0, 5).join(", "));
+  expect("demo search ranks James Miller first", names[0] === "James Miller", names[0]);
+  expect("demo search shows evidence from his email",
+    !!demo.results.find((result) => result.name === "James Miller")?.evidence.some((item) => item.quote.includes("AWD sedan")));
+  expect("demo search excludes SUV-only and over-budget customers", !names.includes("Olivia Bennett") && !names.includes("Grace Morales"));
+
+  const reworded = await search("who asked about all-wheel-drive sedans with a budget below 80k and hasn't bought yet?");
+  expect("reworded question still finds James Miller", reworded.results.some((result) => result.name === "James Miller"));
+
+  const porsche = (await search("Find customers interested in Porsche 911s who never purchased")).results.map((result) => result.name);
+  expect("Porsche 911 search finds both enthusiasts", porsche.includes("Marcus Lindqvist") && porsche.includes("Henry Clarke"), porsche.join(", "));
+
+  const suvs = (await search("Find customers who were looking for AWD SUVs")).results.map((result) => result.name);
+  expect("AWD SUV search finds the demand-gap customers", suvs.length >= 8 && suvs.includes("Olivia Bennett"), `${suvs.length} found`);
+  expect("AWD SUV search respects 'no SUVs'", !suvs.includes("James Miller") && !suvs.includes("Tunde Adeyemi") && !suvs.includes("Priya Shah"));
+
+  const postponed = (await search("Identify customers who postponed purchases")).results.map((result) => result.name);
+  expect("postponed search finds Marcus Lindqvist", postponed.includes("Marcus Lindqvist"), postponed.join(", "));
+
+  const none = await search("customers who want a diesel convertible minivan");
+  expect("impossible question returns no customers", none.results.length === 0);
+  expect("too-short question is rejected", (await send("/api/search", "POST", cookie, { query: "a" })).status === 400);
+}
+
 const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/alerts", "/customers/matches"];
 const ADMIN_ROUTES = ["/admin", "/admin/insights", "/admin/leads", "/admin/inventory", "/admin/automations", "/admin/analytics"];
 
@@ -136,6 +168,7 @@ async function main() {
   expect("API rejects signed-out requests with 401", unauthApi.status === 401);
 
   await customerIntelligenceChecks(manager);
+  await searchChecks(manager);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);

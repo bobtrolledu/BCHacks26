@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/shared/badges";
+import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { TableSkeleton } from "@/components/shared/skeletons";
@@ -105,7 +106,19 @@ async function CustomerTable({ searchParams }: { searchParams: Promise<SearchPar
 export default function CustomersPage({ searchParams }: PageProps<"/customers">) {
   return (
     <>
-      <PageHeader title="Customers" description="Every customer, with their status, intent and matching vehicles." />
+      <PageHeader
+        title="Customers"
+        description="Every customer, with their status, intent and matching vehicles."
+        actions={
+          <CsvImportDialog
+            endpoint="/api/conversations/import"
+            buttonLabel="Import conversations"
+            title="Import conversations from CSV"
+            description="Customers are matched by email. Each conversation is stored as-is and then analyzed."
+            columns="customer_email, type (email|sms|call|note), direction (inbound|outbound|internal), occurred_at, subject, content"
+          />
+        }
+      />
       <Suspense fallback={<TableSkeleton rows={1} />}>
         <Filters />
       </Suspense>

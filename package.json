@@ -13,7 +13,9 @@
     "db:types": "supabase gen types typescript --remote > types/database.ts",
     "seed": "tsx --conditions=react-server scripts/seed/seed.ts",
     "verify:db": "tsx --conditions=react-server scripts/verify-db.ts",
-    "smoke": "tsx --conditions=react-server scripts/smoke.ts"
+    "smoke": "tsx --conditions=react-server scripts/smoke.ts",
+    "process:all": "tsx --conditions=react-server scripts/process-all.ts",
+    "eval:extraction": "tsx --conditions=react-server scripts/eval-extraction.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

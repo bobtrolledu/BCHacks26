@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { analyzeConversation } from "@/lib/ai/ingest";
 import { jsonError, parseBody, requireApiUser, serverError } from "@/lib/api/respond";
 import { createClient } from "@/lib/supabase/server";
 import { conversationInputSchema } from "@/lib/validation/schemas";
 
-/** Records a conversation as an immutable source record. */
+/** Records a conversation as an immutable source record, then extracts preferences from it. */
 export async function POST(request: Request) {
   const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
@@ -48,5 +49,15 @@ export async function POST(request: Request) {
     if (updateError) return serverError("conversations.updateLastContact", updateError);
   }
 
-  return NextResponse.json({ id: conversation.id }, { status: 201 });
+  // The source record is saved; analysis problems are reported as a warning, not a failure.
+  try {
+    const outcome = await analyzeConversation(supabase, conversation.id);
+    return NextResponse.json({ id: conversation.id, ...outcome }, { status: 201 });
+  } catch (analysisError) {
+    console.error("[conversations.analyze]", analysisError instanceof Error ? analysisError.message : analysisError);
+    return NextResponse.json(
+      { id: conversation.id, analyzed: false, preferencesFound: 0, intentBecameHigh: false, warning: "The conversation was saved, but it could not be analyzed." },
+      { status: 201 },
+    );
+  }
 }

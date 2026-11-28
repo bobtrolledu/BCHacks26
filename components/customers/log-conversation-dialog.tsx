@@ -26,14 +26,15 @@ export function LogConversationDialog({ customerId }: { customerId: string }) {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await apiRequest("/api/conversations", "POST", {
+      const result = await apiRequest<{ analyzed: boolean; preferencesFound: number; warning: string | null }>("/api/conversations", "POST", {
         customerId, type, direction: type === "note" ? "internal" : direction, subject: subject || undefined, content,
       } satisfies ConversationInput);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      toast.success("Conversation saved.");
+      if (result.data.warning) toast.warning(result.data.warning);
+      else toast.success(`Conversation saved. ${result.data.preferencesFound} preference${result.data.preferencesFound === 1 ? "" : "s"} found.`);
       setOpen(false);
       setSubject("");
       setContent("");
@@ -93,7 +94,7 @@ export function LogConversationDialog({ customerId }: { customerId: string }) {
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={pending || content.trim().length === 0}>{pending ? "Saving…" : "Save conversation"}</Button>
+            <Button type="submit" disabled={pending || content.trim().length === 0}>{pending ? "Saving and analyzing…" : "Save conversation"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

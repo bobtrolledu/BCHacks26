@@ -70,6 +70,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run seed` | Reset and load the demo dataset (dealership, users, inventory, customers, conversations) |
 | `npm run verify:db` | Check the seeded data and RLS as a signed-in demo user |
 | `npm run smoke` | HTTP smoke test of every route and the auth rules (dev server must be running) |
+| `npm run process:all` | Run AI extraction on every conversation, rebuild profiles and generate embeddings (uses OpenAI credits) |
+| `npm run eval:extraction` | Grade the AI extraction against the hand-written seed ground truth |
 
 ## Project structure
 
@@ -81,6 +83,8 @@ lib/auth/       Session lookup, role checks, sign-in and sign-out
 lib/api/        Shared route-handler helpers (auth, validation, error responses)
 lib/env/        Zod-validated environment variables (public vs. server-only)
 lib/supabase/   Supabase clients: browser, server (session), admin (service role)
+lib/ai/         OpenAI wrapper, prompts, extraction validation, embeddings, profile summaries
+lib/search/     Hybrid customer search: structured filters + vectors + keywords, with a rule-based fallback
 lib/matching/   Attribute normalization (AWD, body types, makes)
 lib/profile/    Deterministic customer-profile aggregation from stored preferences
 scripts/        Seed data and database checks
@@ -90,6 +94,12 @@ docs/           Implementation plan
 ```
 
 The architecture and the build roadmap are in [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+
+## How the AI is used
+
+- **The AI extracts and words things; plain code decides.** The model proposes preferences from a conversation. Code then rejects any preference whose quote is not found word-for-word in the original text, normalizes values, and aggregates the profile.
+- **Original conversations are never changed.** Extractions and preferences are stored in separate tables that point back to the source conversation.
+- **It degrades gracefully.** If OpenAI is unreachable or out of credits, conversations are still saved, search falls back to rule-based question parsing plus keyword search, and the UI says so.
 
 ## Security
 

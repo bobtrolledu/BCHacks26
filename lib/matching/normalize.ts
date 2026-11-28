@@ -110,3 +110,25 @@ export function normalizePreferenceValue(category: PreferenceCategory, value: st
       return null;
   }
 }
+
+function scan<T extends string>(text: string, synonyms: Record<string, T>): T[] {
+  const padded = ` ${cleanText(text)} `;
+  const found = new Set<T>();
+  for (const [phrase, value] of Object.entries(synonyms)) {
+    if (padded.includes(` ${phrase} `) || padded.includes(` ${phrase}s `)) found.add(value);
+  }
+  return [...found];
+}
+
+/** Body types mentioned anywhere in free text ("AWD SUVs or a crossover" → ["suv"]). */
+export function scanBodyTypes(text: string): BodyType[] {
+  return scan(text, BODY_TYPE_SYNONYMS);
+}
+
+export function scanDrivetrains(text: string): Drivetrain[] {
+  return scan(text, DRIVETRAIN_SYNONYMS);
+}
+
+export function scanFuelTypes(text: string): FuelType[] {
+  return scan(text, FUEL_TYPE_SYNONYMS);
+}
