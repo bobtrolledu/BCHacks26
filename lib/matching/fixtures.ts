@@ -5,8 +5,7 @@ import type { MatchCustomer, MatchVehicle } from "./score";
 
 /**
  * Builds matcher inputs straight from the seed data files, applying the same
- * normalization and aggregation the database path uses. Shared by the unit
- * tests and the seed script.
+ * normalization and aggregation the database path uses. Used by the scenario tests.
  */
 export function customerFromSeed(seed: SeedCustomer): MatchCustomer {
   const preferences = seed.conversations.flatMap((conversation, conversationIndex) =>

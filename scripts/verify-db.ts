@@ -94,6 +94,14 @@ async function main() {
   expect("salesperson cannot change automations", (automationWrite.data ?? []).length === 0);
   expect("automations exist (3)", (await count(manager, "automations")) === 3);
 
+  const otherTenant = await signedIn("manager@northside.demo");
+  const otherCustomers = await otherTenant.from("customers").select("last_name");
+  expect("the other dealership sees only its own customer", otherCustomers.data?.length === 1 && otherCustomers.data[0].last_name === "Tenant");
+  expect("the other dealership sees none of this dealership's conversations, vehicles or opportunities",
+    (await count(otherTenant, "conversations")) === 1 && (await count(otherTenant, "vehicles")) === 1 && (await count(otherTenant, "opportunities")) === 0);
+  const crossWrite = await otherTenant.from("customers").update({ first_name: "Hacked" }).eq("id", james.data.id).select("id");
+  expect("the other dealership cannot modify this dealership's customers", (crossWrite.data ?? []).length === 0);
+
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);
     process.exit(1);

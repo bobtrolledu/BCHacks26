@@ -16,7 +16,8 @@
     "smoke": "tsx --conditions=react-server scripts/smoke.ts",
     "process:all": "tsx --conditions=react-server scripts/process-all.ts",
     "eval:extraction": "tsx --conditions=react-server scripts/eval-extraction.ts",
-    "test:e2e": "npm run seed && npm run smoke && npm run seed"
+    "test:e2e": "npm run seed && npm run smoke && npm run seed",
+    "check:ai": "tsx --conditions=react-server scripts/check-ai.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
