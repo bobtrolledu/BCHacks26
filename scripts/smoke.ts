@@ -134,6 +134,70 @@ async function searchChecks(cookie: string) {
   expect("too-short question is rejected", (await send("/api/search", "POST", cookie, { query: "a" })).status === 400);
 }
 
+/** Inventory, live matching and opportunity creation. */
+async function matchingChecks(manager: string, salesperson: string) {
+  type Match = { customer: { id: string; name: string }; vehicle: { id: string; label: string; bodyType: string }; result: { score: number; reasons: { excerpt: string | null }[] }; opportunity: { id: string } | null };
+  const run = async (body: unknown) => ((await send("/api/matching/run", "POST", manager, body)).json as unknown as { matches: Match[] }).matches;
+
+  const inventory = await get("/admin/inventory", manager);
+  expect("inventory lists vehicles with aging flags and buyer counts", inventory.body.includes("Aging") && /\d+ buyers?/.test(inventory.body));
+  expect("inventory aging filter works", (await get("/admin/inventory?age=aging", manager)).body.includes("Showing 1–"));
+
+  const all = await run({});
+  const james = all.filter((match) => match.customer.name === "James Miller");
+  expect("live matcher: James Miller's best match is the M340i, 80+", james[0]?.vehicle.label.includes("M340i") && james[0].result.score >= 80, `${james[0]?.result.score}`);
+  expect("live matcher: James is never matched to an SUV", james.every((match) => match.vehicle.bodyType !== "suv"));
+  expect("live matcher: purchased and vague customers are absent",
+    !all.some((match) => ["Laura Kim", "Ben Carter", "Nora Fitzgerald"].includes(match.customer.name)));
+  expect("live matcher: every match cites conversation evidence",
+    all.every((match) => match.result.reasons.length > 0 && match.result.reasons.every((reason) => reason.excerpt)));
+  expect("live matcher: strict-budget Helen is not offered the Tacoma",
+    !all.some((match) => match.customer.name === "Helen Brandt" && match.vehicle.label.includes("Tacoma")));
+
+  const m340i = james[0].vehicle.id;
+  const buyers = await run({ vehicleId: m340i });
+  expect("potential buyers for the M340i include James with his saved opportunity",
+    !!buyers.find((match) => match.customer.name === "James Miller")?.opportunity);
+
+  const again = await send("/api/opportunities", "POST", manager, { customerId: james[0].customer.id, vehicleId: m340i });
+  expect("creating an existing opportunity does not duplicate it", again.status === 200 && again.json?.created === false);
+  const invalid = all.find((match) => match.vehicle.bodyType === "suv");
+  const refused = await send("/api/opportunities", "POST", manager, { customerId: james[0].customer.id, vehicleId: invalid?.vehicle.id });
+  expect("an excluded pairing cannot become an opportunity", refused.status === 400);
+
+  const stock = `SMOKE${Date.now()}`;
+  const vehicle = {
+    stock_number: stock, year: 2024, make: "audi", model: "S4", trim: "Prestige", body_type: "Saloon", drivetrain: "quattro",
+    fuel_type: "gasoline", mileage: 9000, price: 71000, features: "Adaptive Cruise Control; heated seats",
+  };
+  expect("salesperson cannot add inventory", (await send("/api/vehicles", "POST", salesperson, vehicle)).status === 403);
+  expect("vehicle with an unknown drivetrain is rejected", (await send("/api/vehicles", "POST", manager, { ...vehicle, drivetrain: "hover" })).status === 400);
+  const created = await send("/api/vehicles", "POST", manager, vehicle);
+  expect("manager can add a vehicle", created.status === 201);
+  expect("duplicate stock number is rejected", (await send("/api/vehicles", "POST", manager, vehicle)).status === 409);
+  const newBuyers = await run({ vehicleId: created.json?.id });
+  expect("a newly added AWD Audi sedan immediately matches James (attributes were standardized)",
+    newBuyers.some((match) => match.customer.name === "James Miller"), newBuyers.map((match) => match.customer.name).join(", "));
+
+  const csv = [
+    "year,make,model,body_type,drivetrain,fuel_type,mileage,price,stock_number,features",
+    `2023,Subaru,Forester,crossover,all-wheel drive,gas,30000,36000,${stock}A,heated seats;apple carplay`,
+    `2023,Subaru,Forester,spaceship,AWD,gas,30000,36000,${stock}B,`,
+    `2023,,Forester,suv,AWD,gas,30000,36000,${stock}C,`,
+  ].join("\n");
+  const imported = await send("/api/vehicles/import", "POST", manager, { csv });
+  const importErrors = (imported.json?.errors ?? []) as { row: number }[];
+  expect("CSV import keeps valid rows and reports bad ones by row", imported.json?.imported === 1 && importErrors.map((error) => error.row).join() === "3,4");
+
+  // Leave the demo data as it was: take the test vehicles off the lot.
+  const cleanup = await get(`/admin/inventory?q=${stock}`, manager);
+  expect("test vehicles are searchable by stock number", cleanup.body.includes("Showing 1–2 of 2"));
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const removed = await admin.from("vehicles").delete().like("stock_number", `${stock}%`).select("id");
+  expect("test vehicles removed", removed.data?.length === 2);
+}
+
 const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/alerts", "/customers/matches"];
 const ADMIN_ROUTES = ["/admin", "/admin/insights", "/admin/leads", "/admin/inventory", "/admin/automations", "/admin/analytics"];
 
@@ -169,6 +233,7 @@ async function main() {
 
   await customerIntelligenceChecks(manager);
   await searchChecks(manager);
+  await matchingChecks(manager, salesperson);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);

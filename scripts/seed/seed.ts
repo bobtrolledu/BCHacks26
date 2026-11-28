@@ -15,7 +15,6 @@ import { seedOpportunities } from "./data/opportunities";
 import type { SeedCustomer, UserKey } from "./data/types";
 import { DEMO_DEALERSHIP, OTHER_DEALERSHIP, demoUsers, otherDealershipUser } from "./data/users";
 import { vehicles } from "./data/vehicles";
-import { reasonsFor } from "./reasons";
 
 loadEnvConfig(process.cwd());
 
@@ -35,6 +34,7 @@ function check<T>(step: string, result: { data: T; error: { message: string } | 
 
 async function main() {
   const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { computeMatches, saveOpportunity } = await import("@/lib/matching/run");
   const db = createAdminClient();
   const password = process.env.DEMO_USER_PASSWORD;
   if (!password || password.length < 8) throw new Error("DEMO_USER_PASSWORD must be set (8+ characters).");
@@ -161,34 +161,18 @@ async function main() {
     await rebuildCustomerProfile(db, customerId, { source: "seed" });
   }
 
-  // 6. Opportunities with evidence.
+  // 6. Opportunities, scored by the real matching engine so scores and evidence are never hand-written.
   for (const opportunity of seedOpportunities) {
     const customerId = customerIds.get(opportunity.customer);
     const vehicleId = vehicleIds.get(opportunity.vehicle);
-    const customer = allCustomers.find((c) => c.key === opportunity.customer);
-    const vehicle = vehicleRows.find((row) => row.id === vehicleId);
-    if (!customerId || !vehicleId || !customer || !vehicle) throw new Error(`Unknown opportunity reference: ${opportunity.customer} → ${opportunity.vehicle}`);
+    if (!customerId || !vehicleId) throw new Error(`Unknown opportunity reference: ${opportunity.customer} → ${opportunity.vehicle}`);
 
-    const preferences = check("load preferences", await db.from("customer_preferences")
-      .select("id, category, polarity, normalized_value, value_number, conversation_id, evidence_quote")
-      .eq("customer_id", customerId).eq("is_active", true)) ?? [];
-    const reasons = reasonsFor(preferences, {
-      make: vehicle.make, model: vehicle.model, body_type: vehicle.body_type, drivetrain: vehicle.drivetrain,
-      fuel_type: vehicle.fuel_type, price: vehicle.price, features: vehicle.features ?? [],
-    });
-
-    const opportunityId = randomUUID();
-    check("insert opportunity", await db.from("opportunities").insert({
-      id: opportunityId, dealership_id: DEMO_DEALERSHIP.id, customer_id: customerId, vehicle_id: vehicleId,
-      assigned_user_id: userIds[customer.assignedTo], score: opportunity.score, suitability_score: opportunity.score,
-      reasons: reasons.map((reason) => reason.text), explanation: reasons.map((reason) => reason.text).join(" "),
-      status: opportunity.status ?? "new", source: "seed",
-    }));
-    const evidence = reasons.filter((reason) => reason.conversationId && reason.excerpt).map((reason) => ({
-      dealership_id: DEMO_DEALERSHIP.id, opportunity_id: opportunityId, conversation_id: reason.conversationId!,
-      preference_id: reason.preferenceId, excerpt: reason.excerpt!,
-    }));
-    if (evidence.length) check("insert evidence", await db.from("opportunity_evidence").insert(evidence));
+    const [match] = await computeMatches(db, { customerId, vehicleId, minScore: 0 });
+    if (!match) throw new Error(`Seed opportunity ${opportunity.customer} → ${opportunity.vehicle} is not a valid match.`);
+    const saved = await saveOpportunity(db, DEMO_DEALERSHIP.id, match, "seed");
+    if (opportunity.status) {
+      check("set opportunity status", await db.from("opportunities").update({ status: opportunity.status }).eq("id", saved.id));
+    }
   }
 
   // 7. Automation templates.

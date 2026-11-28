@@ -85,7 +85,8 @@ lib/env/        Zod-validated environment variables (public vs. server-only)
 lib/supabase/   Supabase clients: browser, server (session), admin (service role)
 lib/ai/         OpenAI wrapper, prompts, extraction validation, embeddings, profile summaries
 lib/search/     Hybrid customer search: structured filters + vectors + keywords, with a rule-based fallback
-lib/matching/   Attribute normalization (AWD, body types, makes)
+lib/matching/   Deterministic matching engine: normalization, weights, scoring, explanations, opportunity saving
+lib/db/         Typed query helpers for pages
 lib/profile/    Deterministic customer-profile aggregation from stored preferences
 scripts/        Seed data and database checks
 types/          Generated database types
@@ -94,6 +95,15 @@ docs/           Implementation plan
 ```
 
 The architecture and the build roadmap are in [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+
+## How matching works
+
+Every customer is scored against every available vehicle by plain, tested code (`lib/matching/score.ts`), not by the AI.
+
+- **Hard exclusions come first** and override everything: the vehicle is sold, the customer already bought, the customer said "no SUVs", the price is over a firm budget, or a stated body type does not match.
+- **Five weighted factors** make up the score out of 100: budget (25), vehicle preferences (25), semantic similarity (20), drivetrain and specs (15), purchase intent (15). The weights live in `lib/matching/weights.ts`.
+- **Vehicle fit and purchase readiness are reported separately**, so a perfect car for a low-intent customer is visible as exactly that.
+- **Every reason cites evidence.** Each reason links to the stored preference and the customer's own words. A match of 80+ is "strong", 65–79 is "good", and anything lower is not shown.
 
 ## How the AI is used
 

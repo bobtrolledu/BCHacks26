@@ -3,16 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, Car, Mail, MessageSquare, Phone, StickyNote, type LucideIcon } from "lucide-react";
+import { CreateOpportunityButton } from "@/components/customers/create-opportunity-button";
 import { LogConversationDialog } from "@/components/customers/log-conversation-dialog";
 import { PreferenceChip } from "@/components/customers/preference-chip";
+import { MatchDetails } from "@/components/inventory/match-details";
 import { ScoreBadge, StatusBadge } from "@/components/shared/badges";
 import { EmptyState } from "@/components/shared/empty-state";
-import { EvidenceQuote } from "@/components/shared/evidence-quote";
 import { TableSkeleton } from "@/components/shared/skeletons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCustomerDetail, type CustomerDetail } from "@/lib/db/customers";
 import { formatDate, formatDateTime, formatMoney, formatNumber, formatRelative, humanize } from "@/lib/format";
+import { computeMatches } from "@/lib/matching/run";
 import { PREFERENCE_CATEGORY_LABELS, PREFERENCE_CATEGORY_ORDER, preferenceLabel } from "@/lib/preferences";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
@@ -132,8 +134,12 @@ function ProfilePanel({ customer }: { customer: CustomerDetail }) {
   );
 }
 
-function Recommendations({ customer }: { customer: CustomerDetail }) {
+async function Recommendations({ customer }: { customer: CustomerDetail }) {
+  const supabase = await createClient();
+  const matches = await computeMatches(supabase, { customerId: customer.id });
   const conversationDates = new Map(customer.conversations.map((conversation) => [conversation.id, conversation.occurred_at]));
+  const opportunityByVehicle = new Map(customer.opportunities.map((opportunity) => [opportunity.vehicles.id, opportunity]));
+
   return (
     <Card>
       <CardHeader>
@@ -141,44 +147,42 @@ function Recommendations({ customer }: { customer: CustomerDetail }) {
         <CardDescription>Inventory that fits what this customer asked for, with the evidence behind each match.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {customer.opportunities.length === 0 ? (
-          <EmptyState icon={Car} title="No matching vehicles right now" description="When inventory fits this customer's stated preferences, it will appear here." />
+        {matches.length === 0 ? (
+          <EmptyState
+            icon={Car}
+            title="No matching vehicles right now"
+            description={
+              customer.status === "purchased"
+                ? "This customer has already purchased, so no vehicles are recommended."
+                : "When inventory fits this customer's stated preferences, it will appear here."
+            }
+          />
         ) : (
-          customer.opportunities.map((opportunity) => (
-            <div key={opportunity.id} className="rounded-lg border p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="font-medium">
-                    {opportunity.vehicles.year} {opportunity.vehicles.make} {opportunity.vehicles.model} {opportunity.vehicles.trim}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {formatMoney(opportunity.vehicles.price)} · {formatNumber(opportunity.vehicles.mileage)} km · {opportunity.vehicles.drivetrain}
-                  </p>
+          matches.map((match) => {
+            const opportunity = opportunityByVehicle.get(match.vehicle.id);
+            return (
+              <div key={match.vehicle.id} className="rounded-lg border p-4">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{match.vehicle.label} {match.vehicle.trim}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {formatMoney(match.vehicle.price)} · {formatNumber(match.vehicle.mileage)} km · {match.vehicle.drivetrain}
+                    </p>
+                  </div>
+                  <ScoreBadge score={match.result.score} />
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge value={opportunity.status} />
-                  <ScoreBadge score={opportunity.score} />
+                <MatchDetails
+                  result={match.result}
+                  sourceFor={(conversationId) => `Conversation on ${formatDate(conversationDates.get(conversationId))}`}
+                />
+                <div className="mt-3 flex justify-end">
+                  {opportunity
+                    ? <StatusBadge value={opportunity.status} label={`Opportunity: ${humanize(opportunity.status).toLowerCase()}`} />
+                    : <CreateOpportunityButton customerId={customer.id} vehicleId={match.vehicle.id} />}
                 </div>
               </div>
-              {opportunity.reasons.length > 0 && (
-                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
-                  {opportunity.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                </ul>
-              )}
-              {opportunity.opportunity_evidence.length > 0 && (
-                <div className="mt-3 flex flex-col gap-2">
-                  <p className="text-xs font-medium text-muted-foreground">Supporting evidence</p>
-                  {[...new Map(opportunity.opportunity_evidence.map((evidence) => [evidence.excerpt, evidence])).values()].map((evidence) => (
-                    <EvidenceQuote
-                      key={evidence.id}
-                      excerpt={evidence.excerpt}
-                      source={`Conversation on ${formatDate(conversationDates.get(evidence.conversation_id))}`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          ))
+            );
+          })
         )}
       </CardContent>
     </Card>
@@ -243,7 +247,9 @@ async function CustomerProfile({ params }: { params: Promise<{ id: string }> }) 
       <Overview customer={customer} />
       <div className="grid gap-6 xl:grid-cols-2">
         <ProfilePanel customer={customer} />
-        <Recommendations customer={customer} />
+        <Suspense fallback={<TableSkeleton rows={3} />}>
+          <Recommendations customer={customer} />
+        </Suspense>
       </div>
       <Timeline customer={customer} />
     </div>

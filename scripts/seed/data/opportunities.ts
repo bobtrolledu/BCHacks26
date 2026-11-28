@@ -1,18 +1,18 @@
 import type { SeedOpportunity } from "./types";
 
-/** Opportunities that exist before the matching engine runs, so the UI has real data from day one. */
+/** Pairs saved as opportunities at seed time. Scores and evidence come from the matching engine. */
 export const seedOpportunities: SeedOpportunity[] = [
-  { customer: "james", vehicle: "m340i", score: 93 },
-  { customer: "priya", vehicle: "es350", score: 90 },
-  { customer: "tunde", vehicle: "odyssey", score: 92, status: "contacted" },
-  { customer: "tunde", vehicle: "sienna", score: 84 },
-  { customer: "marcus", vehicle: "911", score: 91 },
-  { customer: "greg", vehicle: "tacoma", score: 82 },
-  { customer: "aisha", vehicle: "ioniq5", score: 89 },
-  { customer: "olivia-bennett", vehicle: "rav4", score: 88 },
-  { customer: "chloe-dubois", vehicle: "rav4", score: 90 },
-  { customer: "sarah-oconnor", vehicle: "camry", score: 91 },
-  { customer: "diego-fernandez", vehicle: "civic", score: 90 },
-  { customer: "emma-lawson", vehicle: "c300", score: 92 },
-  { customer: "thomas-reid", vehicle: "outback", score: 89, status: "interested" },
+  { customer: "james", vehicle: "m340i" },
+  { customer: "priya", vehicle: "es350" },
+  { customer: "tunde", vehicle: "odyssey", status: "contacted" },
+  { customer: "tunde", vehicle: "sienna" },
+  { customer: "marcus", vehicle: "911" },
+  { customer: "greg", vehicle: "tacoma" },
+  { customer: "aisha", vehicle: "ioniq5" },
+  { customer: "olivia-bennett", vehicle: "rav4" },
+  { customer: "chloe-dubois", vehicle: "rav4" },
+  { customer: "sarah-oconnor", vehicle: "camry" },
+  { customer: "diego-fernandez", vehicle: "civic" },
+  { customer: "emma-lawson", vehicle: "c300" },
+  { customer: "thomas-reid", vehicle: "outback", status: "interested" },
 ];

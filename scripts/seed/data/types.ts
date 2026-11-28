@@ -62,6 +62,5 @@ export interface SeedVehicle {
 export interface SeedOpportunity {
   customer: string;
   vehicle: string;
-  score: number;
   status?: Enums<"opportunity_status">;
 }

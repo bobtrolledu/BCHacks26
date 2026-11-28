@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Link2 } from "lucide-react";
 import { z } from "zod";
+import { FindMatchesButton } from "@/components/customers/find-matches-button";
 import { OpportunityStatusSelect } from "@/components/customers/opportunity-status-select";
 import { PageHeader } from "@/components/layout/page-header";
 import { ScoreBadge } from "@/components/shared/badges";
@@ -130,7 +131,11 @@ async function MatchesTable({ searchParams }: { searchParams: Promise<SearchPara
 export default function MatchesPage({ searchParams }: PageProps<"/customers/matches">) {
   return (
     <>
-      <PageHeader title="Vehicle matches" description="Customers matched to vehicles currently in inventory." />
+      <PageHeader
+        title="Vehicle matches"
+        description="Opportunities: customers matched to vehicles currently in inventory."
+        actions={<FindMatchesButton />}
+      />
       <Suspense fallback={<TableSkeleton rows={1} />}>
         <Filters />
       </Suspense>
