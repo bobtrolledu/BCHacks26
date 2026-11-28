@@ -23,7 +23,7 @@ export function PreferenceChip({ preference }: { preference: PreferenceChipData 
         <button type="button" className="rounded-full focus-visible:outline-2 focus-visible:outline-ring">
           <Badge
             variant="outline"
-            className={cn("cursor-pointer hover:bg-muted", preference.excluded && "border-red-400/30 bg-red-400/10 text-red-300")}
+            className={cn("cursor-pointer hover:bg-muted", preference.excluded && "border-red-400/30 bg-red-400/10 text-red-700 dark:text-red-300")}
           >
             {preference.excluded ? `Not ${preference.label}` : preference.label}
           </Badge>

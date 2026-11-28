@@ -5,6 +5,7 @@ import { formatRelative } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { MobileNav } from "./mobile-nav";
 import { NotificationBell } from "./notification-bell";
+import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
 
 async function TopBarContent() {
@@ -23,6 +24,7 @@ async function TopBarContent() {
       <MobileNav isManager={user.role === "manager"} />
       <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em] md:hidden">Deadstock</span>
       <div className="ml-auto flex items-center gap-1">
+        <ThemeToggle />
         <NotificationBell
           items={(notifications ?? []).map((notification) => ({
             id: notification.id,

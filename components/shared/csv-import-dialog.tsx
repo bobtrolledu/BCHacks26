@@ -63,7 +63,7 @@ export function CsvImportDialog({ endpoint, title, description, columns, buttonL
             <div className="text-sm" role="status">
               <p className="font-medium">{result.imported} imported, {result.errors.length} skipped.</p>
               {result.errors.length > 0 && (
-                <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-xs text-red-300">
+                <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-xs text-red-700 dark:text-red-300">
                   {result.errors.map((error) => (
                     <li key={`${error.row}-${error.message}`}>{error.row > 0 ? `Row ${error.row}: ` : ""}{error.message}</li>
                   ))}

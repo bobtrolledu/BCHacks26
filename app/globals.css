@@ -48,8 +48,44 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* One dark theme: near-black surfaces, white text and a gold accent. */
+/* Two themes sharing a gold accent. Light is warm white; dark is near-black. The toggle sets the `dark` class on <html>. */
 :root {
+  --background: oklch(0.985 0.003 85);
+  --foreground: oklch(0.2 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0 0);
+  --primary: oklch(0.53 0.1 80);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.004 85);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.955 0.004 85);
+  --muted-foreground: oklch(0.47 0 0);
+  --accent: oklch(0.94 0.006 85);
+  --accent-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.9 0.004 85);
+  --input: oklch(0.88 0.004 85);
+  --ring: oklch(0.53 0.1 80);
+  --chart-1: oklch(0.62 0.115 82);
+  --chart-2: oklch(0.7 0 0);
+  --chart-3: oklch(0.5 0.09 82);
+  --chart-4: oklch(0.55 0 0);
+  --chart-5: oklch(0.8 0.08 85);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.965 0.004 85);
+  --sidebar-foreground: oklch(0.2 0 0);
+  --sidebar-primary: oklch(0.53 0.1 80);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.92 0.006 85);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.9 0.004 85);
+  --sidebar-ring: oklch(0.53 0.1 80);
+  color-scheme: light;
+}
+
+.dark {
   --background: oklch(0.165 0 0);
   --foreground: oklch(0.97 0 0);
   --card: oklch(0.21 0 0);
@@ -73,7 +109,6 @@
   --chart-3: oklch(0.6 0.09 85);
   --chart-4: oklch(0.45 0 0);
   --chart-5: oklch(0.88 0.06 85);
-  --radius: 0.5rem;
   --sidebar: oklch(0.13 0 0);
   --sidebar-foreground: oklch(0.97 0 0);
   --sidebar-primary: oklch(0.77 0.115 85);

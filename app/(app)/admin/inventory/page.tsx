@@ -79,7 +79,7 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
                   <TableCell>
                     <span className="tabular-nums">{days}</span>
                     {vehicle.status === "available" && days >= AGING_DAYS && (
-                      <Badge variant="outline" className="ml-2 border-amber-400/30 bg-amber-400/10 text-amber-300">Aging</Badge>
+                      <Badge variant="outline" className="ml-2 border-amber-400/30 bg-amber-400/10 text-amber-700 dark:text-amber-300">Aging</Badge>
                     )}
                   </TableCell>
                   <TableCell>

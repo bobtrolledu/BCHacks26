@@ -23,7 +23,7 @@ Decisions made during the build that differ from the original plan below:
 - **D24:** A stated body type is a hard requirement in matching unless the customer asked for that exact model by name.
 - **D25:** Seeded opportunities are scored by the matching engine at seed time, not hand-written.
 - **D26:** `/customers/matches` lists saved opportunities, with a "Find new matches" button. Live, unsaved matches appear on the customer profile and in the inventory "buyers" panel.
-- **D27:** One dark theme (near-black surfaces, gold accent, condensed uppercase headings), defined as tokens in `app/globals.css`; charts and badges read the tokens. Each page has one job: Overview is the manager's action list (four counts that link to where the work is done, plus two lists), and totals, the aging chart and trends live on Analytics. Insight cards appear only on Insights and run history only on Automations.
+- **D27:** Light and dark themes sharing a gold accent and condensed uppercase headings, defined as tokens in `app/globals.css`; charts and badges read the tokens. Dark is the default. A toggle in the top-right corner switches the `dark` class on `<html>` and saves the choice in the browser; a small script in the root layout applies it before first paint. Each page has one job: Overview is the manager's action list (four counts that link to where the work is done, plus two lists), and totals, the aging chart and trends live on Analytics. Insight cards appear only on Insights and run history only on Automations.
 
 ## 0. Current state and prerequisites
 

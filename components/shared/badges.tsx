@@ -3,10 +3,10 @@ import { humanize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONES = {
-  green: "border-emerald-400/30 bg-emerald-400/10 text-emerald-300",
-  amber: "border-amber-400/30 bg-amber-400/10 text-amber-300",
-  red: "border-red-400/30 bg-red-400/10 text-red-300",
-  blue: "border-blue-400/30 bg-blue-400/10 text-blue-300",
+  green: "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300",
+  amber: "border-amber-400/30 bg-amber-400/10 text-amber-700 dark:text-amber-300",
+  red: "border-red-400/30 bg-red-400/10 text-red-700 dark:text-red-300",
+  blue: "border-blue-400/30 bg-blue-400/10 text-blue-700 dark:text-blue-300",
   gray: "border-border bg-muted text-muted-foreground",
 } as const;
 

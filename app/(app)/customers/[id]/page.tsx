@@ -135,8 +135,8 @@ function ProfilePanel({ customer }: { customer: CustomerDetail }) {
 
         {superseded.length > 0 && (
           <div className="rounded-md border border-amber-400/30 bg-amber-400/10 p-3">
-            <p className="text-xs font-medium text-amber-300">Changed over time</p>
-            <p className="mt-0.5 text-xs text-amber-300">
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Changed over time</p>
+            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">
               The customer said these earlier and later changed their mind. The most recent statement is used.
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">

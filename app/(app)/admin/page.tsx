@@ -63,7 +63,7 @@ async function Dashboard() {
                         {customer.customer_profiles?.purchase_timeline ? ` · wants to buy ${customer.customer_profiles.purchase_timeline}` : ""}
                       </p>
                     </div>
-                    <span className="text-xs font-medium text-amber-300">Last contact {formatRelative(customer.last_contacted_at).toLowerCase()}</span>
+                    <span className="text-xs font-medium text-amber-700 dark:text-amber-300">Last contact {formatRelative(customer.last_contacted_at).toLowerCase()}</span>
                   </li>
                 ))}
               </ul>

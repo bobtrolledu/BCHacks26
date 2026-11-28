@@ -87,7 +87,7 @@ export function InsightQueryPanel() {
         </div>
 
         {pending && <TableSkeleton rows={4} />}
-        {error && !pending && <p role="alert" className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-300">{error}</p>}
+        {error && !pending && <p role="alert" className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
         {response && !pending && (
           <div className="flex flex-col gap-4 border-t pt-4">
@@ -120,7 +120,7 @@ export function InsightQueryPanel() {
                 : <span className="text-xs">the meaning and wording of conversations</span>}
             </div>
             {response.notes.map((note) => (
-              <p key={note} className="flex items-start gap-1.5 text-xs text-amber-300">
+              <p key={note} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                 {note}
               </p>
