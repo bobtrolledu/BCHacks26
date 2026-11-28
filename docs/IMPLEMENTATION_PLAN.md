@@ -48,6 +48,8 @@ These choices fill gaps or resolve conflicts in the roadmap. Each one is final u
 | D16 | Automations run from **in-process events** (vehicle created, profile updated), from a **Vercel Cron** route protected by `CRON_SECRET`, and from a **"Run now"** button for the demo | No queue infrastructure needed |
 | D17 | Three dependencies are added beyond the roadmap stack: `papaparse` (CSV import), `vitest` (unit tests), `tsx` (running TypeScript scripts). There is **no drag-and-drop library**: the Kanban view changes status through a dropdown | Smallest set that does the job |
 | D18 | There are **no hot-linked car photos**. Vehicle cards show an icon for the body type | Avoids licensing problems and broken images |
+| D19 | **Next.js 16 with Cache Components** (the scaffold's default) is kept. Request-bound reads go inside `<Suspense>` with skeleton fallbacks. Auth refresh lives in `proxy.ts`, which replaces `middleware.ts` | This is where the framework is heading, and it gives loading states by default |
+| D20 | Env vars are validated with Zod in `lib/env/` (`public.ts` and `server.ts`, where `server.ts` is server-only). shadcn's `cn` helper lives in `lib/utils.ts` | Fails fast with key names only; follows shadcn's convention |
 
 ---
 

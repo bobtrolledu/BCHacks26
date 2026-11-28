@@ -1,0 +1,79 @@
+# Deadstock
+
+Deadstock turns forgotten dealership conversations and aging inventory into sales opportunities. It reads past customer conversations, extracts what each customer wanted, matches them to vehicles in stock right now, and creates follow-up opportunities backed by evidence for salespeople.
+
+It has two workspaces:
+
+- **Customer Intelligence** (`/customers`): customer profiles, conversation history, extracted preferences, alerts and vehicle matches.
+- **Dealership Admin** (`/admin`): dashboard, AI insights, leads, inventory and automations.
+
+## Tech stack
+
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · shadcn/ui · Supabase (Postgres, pgvector, Auth, RLS) · OpenAI · Zod · Recharts · Vitest
+
+## Prerequisites
+
+- Node.js 22 or newer (`brew install node`)
+- A hosted [Supabase](https://supabase.com) project
+- An OpenAI API key
+
+## Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create your local env file and fill in the values. `.env.example` explains each variable.
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. Link the Supabase CLI to your project (this opens a browser to sign in):
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <your-project-ref>
+   ```
+
+4. Start the dev server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open http://localhost:3000. Visit http://localhost:3000/api/health to confirm the env vars are set and Supabase is reachable.
+
+## Scripts
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generate route types and run `tsc --noEmit` |
+| `npm test` | Run unit tests (Vitest) |
+| `npm run db:push` | Apply `supabase/migrations` to the linked project |
+| `npm run db:types` | Regenerate `types/database.ts` from the linked database |
+
+## Project structure
+
+```
+app/            Routes (pages + API route handlers)
+components/     UI components: ui/ (shadcn), layout/, and domain folders
+lib/env/        Zod-validated environment variables (public vs. server-only)
+lib/supabase/   Supabase clients: browser, server (session), admin (service role)
+supabase/       Supabase CLI config and SQL migrations
+docs/           Implementation plan
+```
+
+The architecture and the build roadmap are in [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
+
+## Security
+
+- Secrets live only in `.env.local`, which is git-ignored. Only `.env.example`, with placeholder values, is committed.
+- Server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `CRON_SECRET`) are read only in modules marked `import "server-only"`.
+- `/api/health` reports which variables are missing by name and never returns their values.
