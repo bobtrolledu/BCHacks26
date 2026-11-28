@@ -73,6 +73,8 @@ The repo will receive an AI-assisted technical review in six areas. Every change
 
 Keep this list in sync with `package.json`.
 
-`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types`
+`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types` · `npm run seed` · `npm run verify:db`
 
-Planned for later phases: `npm run seed` (Phase 1), `npm run process:all` and `npm run eval:extraction` (Phase 4).
+Planned for Phase 4: `npm run process:all` and `npm run eval:extraction`.
+
+Scripts that import `lib/` code run through `tsx --conditions=react-server` so `server-only` modules load. The Supabase CLI targets a local database unless `--remote` is passed.

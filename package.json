@@ -10,7 +10,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:push": "supabase db push --remote",
-    "db:types": "supabase gen types typescript --remote > types/database.ts"
+    "db:types": "supabase gen types typescript --remote > types/database.ts",
+    "seed": "tsx --conditions=react-server scripts/seed/seed.ts",
+    "verify:db": "tsx --conditions=react-server scripts/verify-db.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

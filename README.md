@@ -38,7 +38,16 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
    npx supabase link --project-ref <your-project-ref>
    ```
 
-4. Start the dev server:
+4. Create the tables and load the demo data:
+
+   ```bash
+   npm run db:push
+   npm run seed
+   ```
+
+   The seed creates demo accounts (`manager@deadstock.demo`, `maya@deadstock.demo`, `daniel@deadstock.demo`, `sofia@deadstock.demo`) with the password from `DEMO_USER_PASSWORD`.
+
+5. Start the dev server:
 
    ```bash
    npm run dev
@@ -58,6 +67,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm test` | Run unit tests (Vitest) |
 | `npm run db:push` | Apply `supabase/migrations` to the linked project |
 | `npm run db:types` | Regenerate `types/database.ts` from the linked database |
+| `npm run seed` | Reset and load the demo dataset (dealership, users, inventory, customers, conversations) |
+| `npm run verify:db` | Check the seeded data and RLS as a signed-in demo user |
 
 ## Project structure
 
@@ -66,6 +77,10 @@ app/            Routes (pages + API route handlers)
 components/     UI components: ui/ (shadcn), layout/, and domain folders
 lib/env/        Zod-validated environment variables (public vs. server-only)
 lib/supabase/   Supabase clients: browser, server (session), admin (service role)
+lib/matching/   Attribute normalization (AWD, body types, makes)
+lib/profile/    Deterministic customer-profile aggregation from stored preferences
+scripts/        Seed data and database checks
+types/          Generated database types
 supabase/       Supabase CLI config and SQL migrations
 docs/           Implementation plan
 ```
