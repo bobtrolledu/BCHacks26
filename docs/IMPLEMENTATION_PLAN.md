@@ -6,6 +6,29 @@ This plan turns the Deadstock roadmap into concrete build steps. It settles the 
 
 ---
 
+## Build status
+
+All nine phases (0–8) are built, each on its own branch (`phase-1-database` … `phase-8-polish`), stacked in order.
+
+| Phase | Status |
+|-------|--------|
+| 0–3, 5–8 | Built and verified by unit tests, `verify:db` and the smoke test |
+| 4 (AI) | Built. The rule-based fallbacks are verified. The live OpenAI paths are **not yet verified** because the account had no credits; run `npm run check:ai`, `npm run process:all` and `npm run eval:extraction` once credits are added |
+
+Decisions made during the build that differ from the original plan below:
+
+- **D21:** The automation engine runs with the signed-in user's database client, not the service role. Scheduled runs sign in as a manager of each dealership (`lib/supabase/impersonate.ts`), so RLS still isolates tenants.
+- **D22:** Proactive insights are computed live on each page load and are not stored. Only saved manager questions are stored in `insights`.
+- **D23:** When the AI model is unavailable, questions are interpreted by a rule-based parser (`lib/search/criteria.ts`) so search and insights keep working.
+- **D24:** A stated body type is a hard requirement in matching unless the customer asked for that exact model by name.
+- **D25:** Seeded opportunities are scored by the matching engine at seed time, not hand-written.
+- **D26:** `/customers/matches` lists saved opportunities, with a "Find new matches" button. Live, unsaved matches appear on the customer profile and in the inventory "buyers" panel.
+- **D27:** Light and dark themes sharing a gold accent and condensed uppercase headings, defined as tokens in `app/globals.css`; charts and badges read the tokens. Dark is the default. A toggle in the top-right corner switches the `dark` class on `<html>` and saves the choice in the browser; a small script in the root layout applies it before first paint. Each page has one job: Overview is the manager's action list (four counts that link to where the work is done, plus two lists), and totals, the aging chart and trends live on Analytics. Insight cards appear only on Insights and run history only on Automations.
+- **D28:** Customer portal. Customers sign up themselves and get an auth user marked `account_type: customer` in app metadata, linked from `customers.auth_user_id`. They have no row in `users`, so RLS denies them everything; the portal goes through `lib/portal/data.ts` with the service-role client, scoped to the signed-in customer. Portal answers are stored as an inbound conversation plus preferences that quote it, so they flow through the same profile and matching code. Sign-up never links to an existing customer record.
+- **D29:** The staff app is cut to five pages (Today, Follow-ups, Customers, Inventory, Insights; salespeople see two). Leads merged into Customers (stage is a column), Analytics into Insights (two charts), plain-language search sits behind one button on Customers, Automations moved to the account menu, and the saved-alerts feature was removed because nothing acted on it.
+- **D30:** The demo inventory is real, captured from August Luxury Motorcars' public listing by `scripts/scrape-inventory.ts` (robots-allowed pages only, facts only). Demo customers were rewritten so their stories fit those vehicles; the dealership name and people stay fictional. Days on the lot are estimated and equipment lists are empty. The model-year floor moved from 1980 to 1900. The portal shows each listing's main photo by linking to it (`vehicles.image_url`); photos are never copied or proxied.
+- **D31:** The `phase-10-customer-marketplace` branch is merged. Its public `/shop` page is kept as the front door for buyers, with three changes: no anonymous sign-in (saving a profile needs a customer account, and the unsaved draft is carried into sign-up), recommendations come from the `vehicles` table rather than opt-in listings, and scoring uses the shared matching engine with embedding similarity as one factor when the AI provider is available. Its `marketplace_listings`, `shopper_profiles` and rate-limit tables stay in the schema unused.
+
 ## 0. Current state and prerequisites
 
 **Repo state (as of 2026-11-27):** `BCHacks26/` holds one commit with a Python `.gitignore`. Remote: `github.com/bobtrolledu/BCHacks26`. There is no application code yet.

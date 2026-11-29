@@ -9,8 +9,16 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "db:push": "supabase db push",
-    "db:types": "supabase gen types typescript --linked > types/database.ts"
+    "db:push": "supabase db push --remote",
+    "db:types": "supabase gen types typescript --remote > types/database.ts",
+    "seed": "tsx --conditions=react-server scripts/seed/seed.ts",
+    "verify:db": "tsx --conditions=react-server scripts/verify-db.ts",
+    "smoke": "tsx --conditions=react-server scripts/smoke.ts",
+    "process:all": "tsx --conditions=react-server scripts/process-all.ts",
+    "eval:extraction": "tsx --conditions=react-server scripts/eval-extraction.ts",
+    "test:e2e": "npm run seed && npm run smoke && npm run seed",
+    "scrape:inventory": "tsx --conditions=react-server scripts/scrape-inventory.ts",
+    "check:ai": "tsx --conditions=react-server scripts/check-ai.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,0 +1,49 @@
+# Deadstock demo script
+
+A repeatable five-minute walkthrough. Everything runs on the seeded demo data. The vehicles are real listings; the customers and conversations are invented.
+
+## Before you present
+
+1. Reset the data so every number is in its starting state:
+
+   ```bash
+   npm run seed
+   ```
+
+2. Start the app and sign in as the manager, `manager@deadstock.demo`. The password is the `DEMO_USER_PASSWORD` value in `.env.local`.
+
+   ```bash
+   npm run dev
+   ```
+
+3. Optional, if the OpenAI account has credits: run `npm run check:ai`, then `npm run process:all`. This replaces the hand-written demo preferences with AI-extracted ones and enables search by meaning. The demo works without it.
+4. Keep a second browser (or a private window) ready for the customer side.
+
+## The walkthrough
+
+| # | Where | What to do | What to say |
+|---|-------|------------|-------------|
+| 1 | **Today** | Point at the four cards, then the two lists. | "This is the manager's to-do list, computed live: buyers nobody has called, matches nobody has contacted, vehicles that have sat too long. Each card opens the page where you deal with it." |
+| 2 | **Follow-ups** | Point at the first rows. | "This is what a salesperson opens every morning: who to call, about which car, and why." |
+| 3 | **Customers → James Miller** | Click the **AWD** or **Mercedes-Benz** preference chip to show the quote. Scroll to the original email. | "James emailed three months ago. Nothing fit, and he was forgotten. Every preference links back to his own words, and the original message is never altered." |
+| 4 | Same page, **Vehicle recommendations** | Show the Mercedes-AMG C 63 score, the reasons and the quoted evidence. | "The match is scored by plain code, not the AI, and every reason cites evidence. He said no SUVs, so he will never be shown one." |
+| 5 | **Customer side** (second browser) | Open `/shop`, click **Try an example** to see matches with no account. Click **Create an account to save**, sign up, and save the form that comes pre-filled. Tap **I'm interested** on a vehicle. | "A buyer describes what they want in their own words and sees real stock that fits, with no account. To keep it, they sign up, and what they typed comes with them. One button to raise their hand." |
+| 6 | Back in the staff app, **Customers** | Show the new customer at the top; open them to show the portal message and the priority task. Open the bell. | "That sign-up is already a lead, with what they want in their own words and a task for the team. Nothing was sent to anyone automatically." |
+| 7 | **Inventory** | Filter to aging. Click **Buyers** on a vehicle. | "Aging stock, and the customers who asked for exactly this." |
+| 8 | **Insights** | Click the first example question. | "A manager asks in plain English. The answer is structured: who, which vehicle, the evidence, and what to do next." |
+| 9 | Account menu → **Automations** | Click **Run now** on *Dormant lead recovery* twice. | "Follow-up tasks for every dormant customer. Run it twice and it creates nothing new." |
+
+A ready-made customer login also exists: `james@deadstock.demo`, same password, linked to James Miller.
+
+## Closing line
+
+> Dealerships don't just lose sales because they don't have the right inventory. They lose sales because they forget the right customers. Deadstock gives those opportunities a second life.
+
+## Other things worth showing if asked
+
+- **Contradictions:** Priya Shah first wanted an SUV, then said "only convertibles now". Her profile shows the change under "Changed over time", and she is only matched to convertibles.
+- **Budget rules:** Greg Novak ("could stretch a bit") is shown the $106,990 Ram TRX with a warning. Helen Brandt ("hard limit" of $100,000) is not shown it at all.
+- **Nothing invented:** Ben Carter said he was "just browsing". His profile has no preferences and he is never matched.
+- **Tenant isolation:** `npm run verify:db` signs in as a second dealership and proves it cannot see or change this one's data.
+- **Roles:** sign in as `maya@deadstock.demo`. She sees two pages, Follow-ups and Customers. A customer login sees only the portal.
+- **Real inventory:** `npm run scrape:inventory` re-captures the public listing; `scripts/seed/data/inventory.json` shows exactly what was kept.
