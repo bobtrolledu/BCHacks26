@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 export const PREFERENCE_CATEGORIES = [
-  "make", "model", "body_type", "drivetrain", "fuel_type", "transmission", "feature",
-  "budget_min", "budget_max", "budget_flexibility", "mileage_max", "year_min", "use_case",
+  "make", "model", "body_type", "drivetrain", "fuel_type", "transmission", "feature", "performance",
+  "budget_min", "budget_max", "budget_flexibility", "mileage_max", "year_min", "year_max", "use_case",
 ] as const;
 
 /**
@@ -14,6 +14,7 @@ export const extractionSchema = z.object({
     z.object({
       category: z.enum(PREFERENCE_CATEGORIES),
       polarity: z.enum(["include", "exclude"]),
+      strength: z.enum(["required", "preferred", "flexible"]),
       value: z.string(),
       evidence_quote: z.string(),
       confidence: z.number(),
@@ -42,6 +43,8 @@ export const searchCriteriaSchema = z.object({
   fuel_types: z.array(z.string()),
   features: z.array(z.string()),
   budget_max: z.number().nullable(),
+  year_min: z.number().nullable(),
+  year_max: z.number().nullable(),
   customer_statuses: z.array(z.enum(["active", "dormant", "purchased", "lost"])),
   exclude_purchased: z.boolean(),
   purchase_intent: z.enum(["low", "medium", "high"]).nullable(),

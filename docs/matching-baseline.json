@@ -1,0 +1,44 @@
+{
+  "mclaren": [
+    "2005 Aston Martin Vanquish S (51)",
+    "1970 Chevrolet Camaro (51)",
+    "1966 Chevrolet Corvette (51)",
+    "1967 Chevrolet Corvette (51)",
+    "1976 Chevrolet Corvette (51)"
+  ],
+  "bmw": [
+    "2024 BMW M3 (54)"
+  ],
+  "misspelled": [],
+  "model": [
+    "2019 Porsche 911 (62)",
+    "2022 Porsche 911 (62)",
+    "2023 Porsche 911 (62)",
+    "2024 Porsche 911 (62)",
+    "1989 Porsche 911 Carrera (62)"
+  ],
+  "strict-budget": [
+    "2014 Audi R8 (55)",
+    "2023 Chevrolet Camaro (55)",
+    "1959 Chevrolet Corvette (55)",
+    "2017 Chevrolet Corvette (55)",
+    "2022 Chevrolet Corvette (55)"
+  ],
+  "flexible-budget": [
+    "2014 Audi R8 (55)",
+    "2023 Chevrolet Camaro (55)",
+    "1959 Chevrolet Corvette (55)",
+    "2017 Chevrolet Corvette (55)",
+    "2022 Chevrolet Corvette (55)"
+  ],
+  "experience": [],
+  "conflict": [
+    "2002 Porsche Boxster (78)",
+    "2023 Ford Bronco (63)",
+    "2003 Ford Mustang (63)",
+    "2006 Lotus Elise (63)",
+    "2001 Plymouth Prowler (63)"
+  ],
+  "none-eligible": [],
+  "incomplete": []
+}

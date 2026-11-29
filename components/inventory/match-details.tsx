@@ -3,7 +3,7 @@ import type { MatchScore } from "@/lib/matching/score";
 
 /** Reasons, cautions and supporting quotes for one match. Usable on server and client. */
 export function MatchDetails({ result, sourceFor }: {
-  result: Pick<MatchScore, "reasons" | "cautions" | "suitability" | "intent">;
+  result: Pick<MatchScore, "reasons" | "cautions" | "tier" | "intent" | "semanticUsed">;
   /** Optional caption for a quote, given its conversation id. */
   sourceFor?: (conversationId: string) => string | undefined;
 }) {
@@ -14,7 +14,9 @@ export function MatchDetails({ result, sourceFor }: {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
-        Vehicle fit {result.suitability}/100 · Purchase readiness {result.intent}/100
+        {result.tier === "strong" ? "Strong match" : result.tier === "good" ? "Good match" : "Possible match"}
+        {" · "}Purchase readiness: {result.intent >= 80 ? "high" : result.intent >= 50 ? "medium" : "low"}
+        {!result.semanticUsed && " · Matched on stated facts only"}
       </p>
       {result.reasons.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-sm">

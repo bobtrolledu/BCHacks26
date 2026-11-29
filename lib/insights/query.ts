@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { daysSince, formatMoney } from "@/lib/format";
 import { computeMatches, type MatchRecord } from "@/lib/matching/run";
-import { describeCriteria, type SearchCriteria } from "@/lib/search/criteria";
+import { describeCriteria, hasVehicleFilters, vehicleFits, type SearchCriteria } from "@/lib/search/criteria";
 import { interpretQuery, runCustomerSearch } from "@/lib/search/hybrid";
 import type { Database } from "@/types/database";
 import type { InsightQueryResponse, InsightResult } from "./types";
@@ -22,8 +22,9 @@ function vehicleDemandResult(matches: MatchRecord[], pairs: Set<string>, query: 
   return {
     category: "query",
     title: query,
+    about: "vehicles",
     summary: ranked.length === 0
-      ? "No vehicle in stock currently matches a customer's stated preferences."
+      ? "No vehicle in stock that fits this question currently matches a customer's stated preferences."
       : `The ${ranked[0][0].vehicle.label} has the most demand, with ${ranked[0].length} matching ${ranked[0].length === 1 ? "customer" : "customers"}. The top ${ranked.length} vehicles are matched by ${customerIds.size} customers in total.`,
     count: customerIds.size,
     vehicles: ranked.map((buyers) => ({
@@ -60,15 +61,17 @@ export async function answerInsightQuery(db: Db, query: string, presetCriteria?:
   const criteria: SearchCriteria = { ...interpreted.criteria };
   const notes = interpreted.note ? [interpreted.note] : [];
 
-  const [matches, opportunities] = await Promise.all([
+  const [allMatches, opportunities] = await Promise.all([
     computeMatches(db),
     db.from("opportunities").select("customer_id, vehicle_id"),
   ]);
   if (opportunities.error) throw new Error(`Could not load opportunities: ${opportunities.error.message}`);
   const pairs = new Set(opportunities.data.map((row) => `${row.customer_id}:${row.vehicle_id}`));
+  // Only vehicles the question is about count: "vintage cars with the most matches" ranks vintage cars.
+  const matches = allMatches.filter((match) => vehicleFits(criteria, match.vehicle));
 
   if (criteria.intent === "vehicle_demand") {
-    return { query, criteria, understoodAs: ["Vehicles ranked by number of matching customers"], notes, result: vehicleDemandResult(matches, pairs, query) };
+    return { query, criteria, understoodAs: [...describeCriteria(criteria), "Vehicles ranked by number of matching customers"], notes, result: vehicleDemandResult(matches, pairs, query) };
   }
 
   if (criteria.intent === "dormant_matches" && !criteria.statuses.includes("dormant")) criteria.statuses = [...criteria.statuses, "dormant"];
@@ -98,6 +101,8 @@ export async function answerInsightQuery(db: Db, query: string, presetCriteria?:
   const result: InsightResult = {
     category: "query",
     title: query,
+    about: "customers",
+    cardVehicleIds: hasVehicleFilters(criteria) ? [...new Set(matches.map((match) => match.vehicle.id))] : undefined,
     summary: found.length === 0
       ? "No customers on record match this question."
       : `${people(found.length)} ${found.length === 1 ? "matches" : "match"}. ${withMatch.length === 0 ? "None of them match a vehicle in stock right now." : `${withMatch.length} of them ${withMatch.length === 1 ? "matches" : "match"} a vehicle in stock right now.`}`,

@@ -1,4 +1,5 @@
 import "server-only";
+import { resolveTypedText } from "@/lib/matching/resolve-terms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AiError, embedTexts, generateStructured } from "@/lib/ai/openai";
 import { SEARCH_CRITERIA_SYSTEM_PROMPT } from "@/lib/ai/prompts";
@@ -86,9 +87,11 @@ export async function interpretQuery(db: Db, query: string): Promise<{ criteria:
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     console.error("[search.interpret] using rule-based parsing:", error.message);
+    const vocabulary = await loadVocabulary(db);
+    const resolved = await resolveTypedText(db, null, query, vocabulary);
     return {
-      criteria: parseQueryWithRules(query, await loadVocabulary(db)),
-      note: "The AI model was unavailable, so the question was interpreted with built-in rules.",
+      criteria: parseQueryWithRules(resolved.text, vocabulary),
+      note: ["The AI model was unavailable, so the question was interpreted with built-in rules.", ...resolved.readAs.map((item) => `${item}.`)].join(" "),
     };
   }
 }

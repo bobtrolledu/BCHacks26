@@ -65,14 +65,18 @@ describe("matching scenarios", () => {
     expect(new Set(shown)).toEqual(new Set(["truck"]));
   });
 
-  it("S4: the Porsche 911 enthusiast is shown only the 911 within his budget", () => {
+  it("S4: the Porsche 911 enthusiast is shown only 911s, the one within budget first", () => {
     expect(scored("marcus", GT3).score).toBeGreaterThanOrEqual(MATCH_THRESHOLDS.good);
-    expect(shownTo("marcus")).toEqual([GT3]);
+    const shown = shownTo("marcus");
+    expect(shown[0]).toBe(GT3);
+    expect(shown.every((key) => vehicle(key).model === "911")).toBe(true);
+    // A preferred budget allows a 10% stretch, with a caution.
+    for (const key of shown.slice(1)) expect(scored("marcus", key).cautions.some((caution) => caution.includes("above the stated budget"))).toBe(true);
   });
 
   it("S5: a flexible budget is penalized, a firm budget excludes", () => {
     const flexible = scored("greg", TRX);
-    expect(flexible.tier).toBe("good");
+    expect(flexible.tier).not.toBe("weak");
     expect(flexible.breakdown.budget.points).toBeLessThan(MATCH_WEIGHTS.budget);
     expect(flexible.cautions.some((caution) => caution.includes("above"))).toBe(true);
 
@@ -113,32 +117,37 @@ describe("scoring rules", () => {
     }
   });
 
-  it("factor points add up to the total and stay within their weights", () => {
+  it("factor points, scaled to the factors that could be judged, give the total", () => {
     const result = scored("james", C63);
-    const total = Object.values(result.breakdown).reduce((sum, factor) => sum + factor.points, 0);
-    expect(Math.round(total)).toBe(result.score);
+    const earned = Object.values(result.breakdown).reduce((sum, factor) => sum + factor.points, 0);
+    const available = Object.values(result.breakdown).reduce((sum, factor) => sum + factor.max, 0);
+    expect(Math.round((earned / available) * 100)).toBe(result.score);
     for (const factor of Object.values(result.breakdown)) {
       expect(factor.points).toBeGreaterThanOrEqual(0);
       expect(factor.points).toBeLessThanOrEqual(factor.max);
     }
   });
 
-  it("keeps suitability separate from purchase intent", () => {
+  it("keeps the fit score separate from purchase readiness", () => {
     const base = customer("james");
     const low = scorePair({ ...base, purchaseIntent: "low" }, vehicle(C63), null) as MatchScore;
     const high = scorePair({ ...base, purchaseIntent: "high" }, vehicle(C63), null) as MatchScore;
-    expect(low.suitability).toBe(high.suitability);
+    expect(low.score).toBe(high.score);
     expect(high.intent).toBeGreaterThan(low.intent);
-    expect(high.score).toBeGreaterThan(low.score);
   });
 
-  it("semantic similarity adjusts the score but is neutral when unavailable", () => {
-    const neutral = scored("james", C63);
+  it("meaning adjusts the score, and is left out (not half-counted) when there are no embeddings", () => {
+    const factsOnly = scored("james", C63);
     const similar = match("james", C63, 0.7) as MatchScore;
     const dissimilar = match("james", C63, 0.1) as MatchScore;
-    expect(neutral.breakdown.semantic.points).toBe(10);
-    expect(similar.score).toBeGreaterThan(neutral.score);
-    expect(dissimilar.score).toBeLessThan(neutral.score);
+    expect(factsOnly.semanticUsed).toBe(false);
+    expect(factsOnly.breakdown.semantic.max).toBe(0);
+    expect(similar.semanticUsed).toBe(true);
+    expect(similar.score).toBeGreaterThan(dissimilar.score);
+  });
+
+  it("meaning can never bring back a vehicle a requirement ruled out", () => {
+    expect(match("tunde", RANGE_ROVER, 1).excluded).toBe(true);
   });
 
   it("treats 4x4 and AWD as satisfying each other", () => {

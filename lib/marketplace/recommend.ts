@@ -2,6 +2,7 @@ import "server-only";
 import { AiError, embedTexts } from "@/lib/ai/openai";
 import { cosine } from "@/lib/matching/run";
 import { scorePair } from "@/lib/matching/score";
+import { resolveTypedText } from "@/lib/matching/resolve-terms";
 import { buildPreferenceStatements } from "@/lib/portal/statements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { shopperEmbeddingText, toPortalPreferences, type ShopperProfile } from "./profile";
@@ -33,6 +34,8 @@ export interface ShopRecommendations {
   vehicles: ShopVehicle[];
   /** True when meaning-based (embedding) similarity contributed; false when only the stated facts were used. */
   usedSemantic: boolean;
+  /** Misspelled names that were understood, for example 'Read "Mclaran" as McLaren'. */
+  readAs: string[];
 }
 
 /**
@@ -46,16 +49,19 @@ export interface ShopRecommendations {
 export async function recommendVehicles(profile: ShopperProfile): Promise<ShopRecommendations> {
   const db = createAdminClient();
   const { data: vehicles, error } = await db.from("vehicles")
-    .select("id, year, make, model, trim, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, image_url, dealerships(name)")
+    .select("id, dealership_id, year, make, model, trim, engine, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, image_url, dealerships(name)")
     .eq("status", "available");
   if (error) throw new Error(`Could not load vehicles: ${error.message}`);
 
   const vocabulary = { makes: [...new Set(vehicles.map((vehicle) => vehicle.make))], models: [...new Set(vehicles.map((vehicle) => vehicle.model))] };
-  const { statements } = buildPreferenceStatements(toPortalPreferences(profile), vocabulary);
+  // The shop serves the first dealership's stock (one dealership in this demo); misspellings are resolved against it.
+  const dealershipId = vehicles[0]?.dealership_id ?? null;
+  const resolved = dealershipId ? await resolveTypedText(db, dealershipId, profile.needs, vocabulary) : { text: profile.needs, readAs: [] };
+  const { statements } = buildPreferenceStatements(toPortalPreferences({ ...profile, needs: resolved.text }), vocabulary);
   const shopper = {
     id: "shopper", status: "active" as const, purchaseIntent: null, budgetFlexible: null,
     preferences: statements.map((statement, index) => ({
-      id: `statement-${index}`, category: statement.category, polarity: "include" as const,
+      id: `statement-${index}`, category: statement.category, polarity: "include" as const, strength: statement.strength,
       normalizedValue: statement.normalizedValue, valueText: statement.valueText, valueNumber: statement.valueNumber,
       evidenceQuote: statement.quote, conversationId: null,
     })),
@@ -70,7 +76,7 @@ export async function recommendVehicles(profile: ShopperProfile): Promise<ShopRe
 
   const scored = vehicles.flatMap((vehicle) => {
     const result = scorePair(shopper, {
-      id: vehicle.id, year: vehicle.year, make: vehicle.make, model: vehicle.model, bodyType: vehicle.body_type,
+      id: vehicle.id, year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim, engine: vehicle.engine, bodyType: vehicle.body_type,
       drivetrain: vehicle.drivetrain, fuelType: vehicle.fuel_type, transmission: vehicle.transmission,
       mileage: vehicle.mileage, price: vehicle.price, features: vehicle.features, status: vehicle.status,
     }, similarities?.get(vehicle.id) ?? null);
@@ -87,10 +93,10 @@ export async function recommendVehicles(profile: ShopperProfile): Promise<ShopRe
       .map((vehicle) => ({ vehicle, similarity: similarities.get(vehicle.id) ?? 0 }))
       .filter((entry) => entry.similarity >= MIN_SIMILARITY)
       .sort((a, b) => b.similarity - a.similarity);
-    return { vehicles: byMeaning.slice(0, MAX_RESULTS).map((entry) => toShopVehicle(entry.vehicle, null, ["Close to what you described."])), usedSemantic: true };
+    return { vehicles: byMeaning.slice(0, MAX_RESULTS).map((entry) => toShopVehicle(entry.vehicle, null, ["Close to what you described."])), usedSemantic: true, readAs: resolved.readAs };
   }
 
-  return { vehicles: scored.slice(0, MAX_RESULTS), usedSemantic: similarities !== null };
+  return { vehicles: scored.slice(0, MAX_RESULTS), usedSemantic: similarities !== null, readAs: resolved.readAs };
 }
 
 /** Similarity between the shopper's words and each vehicle that has a stored embedding, or null when the AI provider is unavailable. */

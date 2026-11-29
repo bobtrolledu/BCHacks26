@@ -19,6 +19,8 @@
     "test:e2e": "npm run seed && npm run smoke && npm run seed",
     "scrape:inventory": "tsx --conditions=react-server scripts/scrape-inventory.ts",
     "retire:salespeople": "tsx --conditions=react-server scripts/retire-salespeople.ts",
+    "embed:missing": "tsx --conditions=react-server scripts/process-all.ts --missing-only",
+    "compare:matching": "tsx --conditions=react-server scripts/compare-matching.ts",
     "check:ai": "tsx --conditions=react-server scripts/check-ai.ts"
   },
   "dependencies": {

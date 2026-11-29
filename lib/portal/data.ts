@@ -9,6 +9,8 @@ import { rebuildCustomerProfile } from "@/lib/profile/rebuild";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/types/database";
 import { EMPTY_PREFERENCES, TIMELINES, portalPreferencesSchema, type PortalPreferences } from "./preferences-form";
+import { resolveTypedText } from "@/lib/matching/resolve-terms";
+import { restoreOriginalWords } from "@/lib/matching/terms";
 import { buildPreferenceStatements } from "./statements";
 
 /**
@@ -103,7 +105,11 @@ export async function savePortalPreferences(customer: PortalCustomer, form: Port
   if (stock.error) throw new Error(`Could not load the inventory: ${stock.error.message}`);
   // Brands and models in stock let the free-text part be read for names like "Boxster".
   const vocabulary = { makes: [...new Set(stock.data.map((row) => row.make))], models: [...new Set(stock.data.map((row) => row.model))] };
-  const { content, statements } = buildPreferenceStatements(form, vocabulary);
+  // Misspelled brands and models in the note are understood, but every quote is kept in the customer's own spelling.
+  const resolved = form.notes ? await resolveTypedText(db, customer.dealershipId, form.notes, vocabulary) : { text: form.notes, replaced: [] };
+  const read = buildPreferenceStatements({ ...form, notes: resolved.text }, vocabulary);
+  const content = buildPreferenceStatements(form, vocabulary).content;
+  const statements = read.statements.map((statement) => ({ ...statement, quote: restoreOriginalWords(statement.quote, resolved.replaced) }));
   const now = new Date().toISOString();
 
   const previous = await db.from("conversation_extractions").select("id, conversations!inner(customer_id)")
@@ -134,7 +140,7 @@ export async function savePortalPreferences(customer: PortalCustomer, form: Port
     const inserted = await db.from("customer_preferences").insert(statements.map((statement) => ({
       dealership_id: customer.dealershipId, customer_id: customer.id, conversation_id: conversation.data.id,
       extraction_id: extraction.data.id, category: statement.category, polarity: "include" as const,
-      value_text: statement.valueText, value_number: statement.valueNumber, normalized_value: statement.normalizedValue,
+      value_text: statement.valueText, value_number: statement.valueNumber, normalized_value: statement.normalizedValue, strength: statement.strength,
       confidence: 1, evidence_quote: statement.quote, stated_at: now, source: "manual" as const,
     })));
     if (inserted.error) throw new Error(`Could not save your preferences: ${inserted.error.message}`);

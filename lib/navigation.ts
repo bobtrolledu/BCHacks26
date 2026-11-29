@@ -1,4 +1,4 @@
-import { Bell, Car, Kanban, Lightbulb, Users, Zap, type LucideIcon } from "lucide-react";
+import { Bell, Car, Kanban, Lightbulb, Network, Users, Zap, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -8,12 +8,13 @@ export interface NavItem {
 
 /**
  * The staff app, in order of use. Board and Insights come first: what needs
- * attention, then what to offer whom. Every item opens a page with a clear
+ * attention, then what to offer whom; the Match map shows the same matches as a picture. Every item opens a page with a clear
  * next action.
  */
 export const navItems: NavItem[] = [
   { href: "/admin/board", label: "Board", icon: Kanban },
   { href: "/admin/insights", label: "Insights", icon: Lightbulb },
+  { href: "/admin/match-map", label: "Match map", icon: Network },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/admin/inventory", label: "Inventory", icon: Car },
   { href: "/customers/alerts", label: "Alerts", icon: Bell },

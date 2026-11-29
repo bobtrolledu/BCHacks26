@@ -29,9 +29,9 @@ describe("parseAmount", () => {
 describe("validateExtraction", () => {
   it("keeps supported preferences and normalizes them", () => {
     const result = validateExtraction(raw([
-      { category: "drivetrain", polarity: "include", value: "all-wheel drive", evidence_quote: "a sporty AWD sedan", confidence: 0.95 },
-      { category: "budget_max", polarity: "include", value: "$80,000", evidence_quote: "My budget is around $80,000", confidence: 0.9 },
-      { category: "body_type", polarity: "exclude", value: "SUVs", evidence_quote: "No SUVs", confidence: 0.95 },
+      { category: "drivetrain", polarity: "include", strength: "preferred", value: "all-wheel drive", evidence_quote: "a sporty AWD sedan", confidence: 0.95 },
+      { category: "budget_max", polarity: "include", strength: "preferred", value: "$80,000", evidence_quote: "My budget is around $80,000", confidence: 0.9 },
+      { category: "body_type", polarity: "exclude", strength: "required", value: "SUVs", evidence_quote: "No SUVs", confidence: 0.95 },
     ]), content);
     expect(result.preferences).toHaveLength(3);
     expect(result.preferences[0]).toMatchObject({ normalizedValue: "AWD", evidenceQuote: "a sporty AWD sedan" });
@@ -43,7 +43,7 @@ describe("validateExtraction", () => {
 
   it("drops invented preferences whose quote is not in the conversation", () => {
     const result = validateExtraction(raw([
-      { category: "make", polarity: "include", value: "BMW", evidence_quote: "I love BMWs", confidence: 0.9 },
+      { category: "make", polarity: "include", strength: "preferred", value: "BMW", evidence_quote: "I love BMWs", confidence: 0.9 },
     ]), content);
     expect(result.preferences).toEqual([]);
     expect(result.rejected[0].reason).toBe("quote not found in conversation");
@@ -51,11 +51,11 @@ describe("validateExtraction", () => {
 
   it("drops unusable values, low confidence and duplicates", () => {
     const result = validateExtraction(raw([
-      { category: "body_type", polarity: "include", value: "spaceship", evidence_quote: "a sporty AWD sedan", confidence: 0.9 },
-      { category: "budget_max", polarity: "include", value: "lots", evidence_quote: "My budget", confidence: 0.9 },
-      { category: "body_type", polarity: "include", value: "sedan", evidence_quote: "AWD sedan", confidence: 0.2 },
-      { category: "body_type", polarity: "include", value: "sedan", evidence_quote: "AWD sedan", confidence: 0.9 },
-      { category: "body_type", polarity: "include", value: "Sedans", evidence_quote: "AWD sedan", confidence: 0.9 },
+      { category: "body_type", polarity: "include", strength: "preferred", value: "spaceship", evidence_quote: "a sporty AWD sedan", confidence: 0.9 },
+      { category: "budget_max", polarity: "include", strength: "preferred", value: "lots", evidence_quote: "My budget", confidence: 0.9 },
+      { category: "body_type", polarity: "include", strength: "preferred", value: "sedan", evidence_quote: "AWD sedan", confidence: 0.2 },
+      { category: "body_type", polarity: "include", strength: "preferred", value: "sedan", evidence_quote: "AWD sedan", confidence: 0.9 },
+      { category: "body_type", polarity: "include", strength: "preferred", value: "Sedans", evidence_quote: "AWD sedan", confidence: 0.9 },
     ]), content);
     expect(result.preferences).toHaveLength(1);
     expect(result.rejected.map((item) => item.reason)).toEqual(["unrecognized value", "not a number", "confidence too low"]);

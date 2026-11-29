@@ -1,4 +1,5 @@
 import { normalizePreferenceValue, type PreferenceCategory } from "@/lib/matching/normalize";
+import type { Strength } from "@/lib/matching/read-text";
 import type { RawExtraction } from "./schemas";
 
 /**
@@ -9,6 +10,7 @@ import type { RawExtraction } from "./schemas";
 export interface ValidatedPreference {
   category: PreferenceCategory;
   polarity: "include" | "exclude";
+  strength: Strength;
   valueText: string | null;
   valueNumber: number | null;
   normalizedValue: string | null;
@@ -26,7 +28,7 @@ export interface ValidatedExtraction {
   summary: string;
 }
 
-const NUMERIC_CATEGORIES = new Set<PreferenceCategory>(["budget_min", "budget_max", "mileage_max", "year_min"]);
+const NUMERIC_CATEGORIES = new Set<PreferenceCategory>(["budget_min", "budget_max", "mileage_max", "year_min", "year_max"]);
 const ENUM_CATEGORIES = new Set<PreferenceCategory>(["body_type", "drivetrain", "fuel_type"]);
 const MIN_CONFIDENCE = 0.4;
 
@@ -87,7 +89,7 @@ export function validateExtraction(raw: RawExtraction, conversationContent: stri
     seen.add(key);
 
     preferences.push({
-      category: item.category, polarity: item.polarity, valueText, valueNumber, normalizedValue, evidenceQuote: quote, confidence,
+      category: item.category, polarity: item.polarity, strength: item.strength, valueText, valueNumber, normalizedValue, evidenceQuote: quote, confidence,
     });
   }
 

@@ -31,6 +31,10 @@ export interface InsightResult {
   vehicles: InsightVehicle[];
   evidence: InsightEvidence[];
   suggestedAction: string;
+  /** What the answer is about; "vehicles" for "which vehicles have the most demand". Older saved answers have none. */
+  about?: "customers" | "vehicles";
+  /** When the question names vehicle facts ("vintage", "BMW", "under $50k"): the matched vehicles that fit, so cards show only those. */
+  cardVehicleIds?: string[];
 }
 
 export interface InsightQueryResponse {

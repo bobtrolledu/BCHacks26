@@ -85,6 +85,7 @@ export async function processConversation(db: Db, conversationId: string): Promi
         extraction_id: inserted.data.id,
         category: preference.category,
         polarity: preference.polarity,
+        strength: preference.strength,
         value_text: preference.valueText,
         value_number: preference.valueNumber,
         normalized_value: preference.normalizedValue,

@@ -32,16 +32,16 @@ describe("portal preferences form", () => {
       ...EMPTY_PREFERENCES, bodyTypes: ["convertible"], notes: "A Porsche Boxster convertible with AWD, under $60k.",
     }, vocabulary);
     expect(statements.map((statement) => `${statement.category}:${statement.normalizedValue ?? statement.valueNumber}`)).toEqual([
-      "body_type:convertible", "make:Porsche", "model:boxster", "drivetrain:AWD", "budget_max:60000",
+      "body_type:convertible", "make:Porsche", "model:boxster", "drivetrain:AWD", "budget_max:60000", "budget_flexibility:flexible",
     ]);
-    expect(statements.at(-1)?.quote).toBe("A Porsche Boxster convertible with AWD, under $60k.");
+    expect(statements.find((statement) => statement.category === "budget_max")?.quote).toBe("under $60k");
   });
 
-  it("recognizes everyday brand names for brands in stock", () => {
+  it("recognizes everyday brand names, in stock or not", () => {
     const { statements } = buildPreferenceStatements(
       { ...EMPTY_PREFERENCES, notes: "I like Mercedes-AMG and BMW, maybe a Chevy." }, { makes: ["Mercedes-Benz", "BMW"], models: [] },
     );
-    expect(statements.map((statement) => statement.normalizedValue)).toEqual(["BMW", "Mercedes-Benz"]);
+    expect(statements.map((statement) => statement.normalizedValue).sort()).toEqual(["BMW", "Chevrolet", "Mercedes-Benz"]);
   });
 
   it("keeps the ticked budget when the text mentions another figure", () => {

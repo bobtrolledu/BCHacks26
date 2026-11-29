@@ -161,15 +161,15 @@ async function matchingChecks(manager: string) {
 
   const stock = `SMOKE${Date.now()}`;
   const vehicle = {
-    stock_number: stock, year: 2024, make: "audi", model: "S4", trim: "Prestige", body_type: "Saloon", drivetrain: "quattro",
-    fuel_type: "gasoline", mileage: 9000, price: 71000, features: "Adaptive Cruise Control; heated seats",
+    stock_number: stock, year: 2024, make: "mercedes-benz", model: "E-Class", trim: "AMG E 53", body_type: "Saloon", drivetrain: "4MATIC",
+    fuel_type: "gasoline", mileage: 9000, price: 91000, features: "Adaptive Cruise Control; heated seats",
   };
   expect("vehicle with an unknown drivetrain is rejected", (await send("/api/vehicles", "POST", manager, { ...vehicle, drivetrain: "hover" })).status === 400);
   const created = await send("/api/vehicles", "POST", manager, vehicle);
   expect("manager can add a vehicle", created.status === 201);
   expect("duplicate stock number is rejected", (await send("/api/vehicles", "POST", manager, vehicle)).status === 409);
   const newBuyers = await run({ vehicleId: created.json?.id });
-  expect("a newly added AWD Audi sedan immediately matches James (attributes were standardized)",
+  expect("a newly added AWD Mercedes sedan (Saloon, 4MATIC) immediately matches James (attributes were standardized)",
     newBuyers.some((match) => match.customer.name === "James Miller"), newBuyers.map((match) => match.customer.name).join(", "));
 
   const csv = [
@@ -287,6 +287,14 @@ async function adminChecks(manager: string) {
   expect("insight: postponed purchases finds Marcus", postponed.result.customers.some((customer) => customer.name === "Marcus Lindqvist"));
   const demand = await ask("Find vehicles with the highest potential customer demand");
   expect("insight: highest-demand question ranks vehicles", demand.result.vehicles.length >= 3 && /\d+ matching customers?/.test(JSON.stringify(demand.result.vehicles[0])));
+  // Words about the vehicles narrow the answer: "vintage" means 30 or more years old, so no 2020 car may appear.
+  const vintage = await ask("vintage cars with the most customer matches");
+  const cutoff = new Date().getFullYear() - 30;
+  const years = vintage.result.vehicles.map((vehicle) => Number(vehicle.label.slice(0, 4)));
+  expect("insight: vintage question ranks only vehicles 30+ years old", years.every((year) => year <= cutoff), vintage.result.vehicles.map((vehicle) => vehicle.label).join(", ") || "none");
+  const chevys = await ask("Find customers interested in Chevrolets under $100,000");
+  expect("insight: a brand question's best matches are that brand", chevys.result.customers.every((customer) => !customer.bestMatch || customer.bestMatch.label.includes("Chevrolet")),
+    chevys.result.customers.map((customer) => customer.bestMatch?.label).join(", "));
 
   const saved = await send("/api/insights", "POST", manager, { query: "Find customers interested in Porsche 911s", frequency: "weekly" });
   expect("insight can be saved as recurring", saved.status === 201);
@@ -510,7 +518,7 @@ async function automationChecks(manager: string) {
   expect("scheduled work never crosses dealerships", (leaked.data ?? []).every((row) => row.customers.dealership_id !== demo));
 }
 
-const STAFF_ROUTES = ["/admin/board", "/admin/insights", "/customers", "/customers/search", "/customers/alerts", "/admin/inventory", "/admin/automations"];
+const STAFF_ROUTES = ["/admin/board", "/admin/insights", "/admin/match-map", "/admin/match-map?view=all", "/admin/match-map?view=vectors", "/customers", "/customers/search", "/customers/alerts", "/admin/inventory", "/admin/automations"];
 
 async function main() {
   const signedOut = await get("/customers");
@@ -531,8 +539,8 @@ async function main() {
   expect("signed-in user is redirected away from /login", (await get("/login", manager)).status === 307);
 
   const nav = (await get("/customers", manager)).body;
-  const order = ["/admin/board", "/admin/insights", "/customers", "/admin/inventory", "/customers/alerts", "/admin/automations"].map((href) => nav.indexOf(`href="${href}"`));
-  expect("sidebar order is Board, Insights, Customers, Inventory, Alerts, Automations", order.every((index, position) => index > -1 && (position === 0 || index > order[position - 1])), order.join(","));
+  const order = ["/admin/board", "/admin/insights", "/admin/match-map", "/customers", "/admin/inventory", "/customers/alerts", "/admin/automations"].map((href) => nav.indexOf(`href="${href}"`));
+  expect("sidebar order is Board, Insights, Match map, Customers, Inventory, Alerts, Automations", order.every((index, position) => index > -1 && (position === 0 || index > order[position - 1])), order.join(","));
   expect("no salesperson wording or Today page in the staff app", !nav.includes("Salesperson") && !nav.includes(">Today<"));
 
   let formerRefused = false;

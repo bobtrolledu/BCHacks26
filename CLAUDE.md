@@ -4,7 +4,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 - **Full plan:** [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). It contains the architecture decisions D1–D18, the schema, the seed scenarios S1–S11 and phases 0–8. Read the section for the current phase before starting work.
 - **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, dnd-kit (board drag-and-drop). Don't add frameworks without a written reason.
-- **Two sides:** the staff app, for managers only (sidebar: Board, Insights, Customers, Inventory, Alerts, Automations; Board and Insights must stay first) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
+- **Two sides:** the staff app, for managers only (sidebar: Board, Insights, Match map, Customers, Inventory, Alerts, Automations; Board and Insights must stay first) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
 
 ## Next.js 16 notes
 
@@ -17,7 +17,8 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 ## Where things are
 
-- Build status and the decisions made during the build (D19–D37) are at the top of the implementation plan.
+- Build status and the decisions made during the build (D19–D42) are at the top of the implementation plan. Phase 12 (hybrid matching and the Match map) has its own plan in `docs/MATCHING_AND_MATCH_MAP_PLAN.md`.
+- Every match comes from `lib/matching/service.ts` (Insights, Match map) or `computeMatches` underneath it. Don't score pairs anywhere else.
 - The demo inventory is real data in `scripts/seed/data/inventory.json`; vehicle keys in seed data and tests are stock numbers in lowercase.
 - The demo walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 - `npm run smoke` changes data. Use `npm run test:e2e`, which reseeds before and after.
@@ -81,6 +82,6 @@ The repo will receive an AI-assisted technical review in six areas. Every change
 
 Keep this list in sync with `package.json`.
 
-`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types` · `npm run seed` · `npm run scrape:inventory` · `npm run verify:db` · `npm run smoke` · `npm run test:e2e` · `npm run check:ai` · `npm run process:all` · `npm run eval:extraction`
+`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types` · `npm run seed` · `npm run scrape:inventory` · `npm run verify:db` · `npm run smoke` · `npm run test:e2e` · `npm run check:ai` · `npm run process:all` · `npm run eval:extraction` · `npm run embed:missing` · `npm run compare:matching`
 
 Scripts that import `lib/` code run through `tsx --conditions=react-server` so `server-only` modules load. The Supabase CLI targets a local database unless `--remote` is passed.

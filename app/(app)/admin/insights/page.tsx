@@ -5,15 +5,16 @@ import { Bookmark, Link2, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { InsightQueryPanel } from "@/components/insights/insight-query-panel";
 import { MatchCard } from "@/components/insights/match-card";
+import { MatchFilters } from "@/components/insights/match-filters";
 import { SavedInsightActions } from "@/components/insights/saved-insight-actions";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { CardGridSkeleton } from "@/components/shared/skeletons";
-import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatRelative } from "@/lib/format";
-import { MATCH_CARD_PAGE_SIZE, listMatchCards, matchCardFiltersSchema } from "@/lib/insights/match-cards";
+import { MATCH_CARD_PAGE_SIZE, getDealershipMatches, matchFiltersSchema, pageOf } from "@/lib/matching/service";
+import { answerHref } from "@/lib/insights/answer-href";
 import type { InsightResult } from "@/lib/insights/types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,23 +22,6 @@ export const metadata: Metadata = { title: "Insights" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const firstValues = (raw: SearchParams) => Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
-
-function Filters() {
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      <div className="col-span-2 sm:contents"><SearchFilter param="customer" placeholder="Search customers" /></div>
-      <div className="col-span-2 sm:contents"><SearchFilter param="vehicle" placeholder="Search vehicles" /></div>
-      <SelectFilter param="focus" label="Focus" allLabel="everything" options={[
-        { value: "aging", label: "Aging stock (60+ days)" }, { value: "ready", label: "Ready to buy, not contacted" },
-      ]} />
-      <SelectFilter param="show" label="Show" allLabel="all matches" options={[
-        { value: "new", label: "Not acted on yet" }, { value: "open", label: "Open opportunities" },
-      ]} />
-      <SelectFilter param="relevance" label="Fit" allLabel="good or better" options={[{ value: "strong", label: "Strong only (80+)" }]} />
-      <SelectFilter param="budget" label="Budget" allLabel="any" options={[{ value: "within", label: "Within their budget" }]} />
-    </div>
-  );
-}
 
 async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = firstValues(await searchParams);
@@ -51,8 +35,10 @@ async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) 
       />
     );
   }
-  const filters = matchCardFiltersSchema.parse(params);
-  const { cards, total } = await listMatchCards(await createClient(), filters);
+  const filters = matchFiltersSchema.parse(params);
+  const { pairs, semanticUsed } = await getDealershipMatches(await createClient(), filters);
+  const total = pairs.length;
+  const cards = pageOf(pairs, filters.page);
   if (cards.length === 0) {
     return (
       <EmptyState
@@ -64,8 +50,11 @@ async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) 
   }
   return (
     <>
-      <Filters />
-      <p className="text-sm text-muted-foreground">{total} {total === 1 ? "match" : "matches"}, best fit first</p>
+      <MatchFilters />
+      <p className="text-sm text-muted-foreground">
+        {total} {total === 1 ? "match" : "matches"}, best fit first
+        {!semanticUsed && " · matched on stated facts only, because no embeddings have been generated yet"}
+      </p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => <MatchCard key={`${card.customer.id}:${card.vehicle.id}`} card={card} />)}
       </div>
@@ -94,13 +83,10 @@ async function SavedQuestions() {
         <ul className="flex flex-col gap-3 px-4 pb-4">
           {data.length === 0 && <li className="text-sm text-muted-foreground">Ask a question and choose “Save question” to keep it here.</li>}
           {data.map((insight) => {
-            const result = insight.result as unknown as InsightResult;
-            const target = new URLSearchParams({ question: insight.title });
-            if (result.customers.length > 0) target.set("ids", result.customers.map((customer) => customer.id).join(","));
-            else target.set("vehicles", result.vehicles.map((vehicle) => vehicle.id).join(",") || "none");
+            const href = answerHref("/admin/insights", new URLSearchParams(), insight.title, insight.result as unknown as InsightResult);
             return (
               <li key={insight.id} className="flex flex-col gap-2 rounded-md border p-3">
-                <Link href={`/admin/insights?${target.toString()}`} className="text-sm font-medium hover:underline">{insight.title}</Link>
+                <Link href={href} className="text-sm font-medium hover:underline">{insight.title}</Link>
                 <p className="text-xs text-muted-foreground">Last run {formatRelative(insight.last_run_at).toLowerCase()}</p>
                 <SavedInsightActions insightId={insight.id} frequency={insight.frequency} title={insight.title} />
               </li>

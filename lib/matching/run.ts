@@ -18,6 +18,10 @@ export interface MatchRecord {
   vehicle: {
     id: string;
     label: string;
+    year: number;
+    make: string;
+    model: string;
+    fuelType: string;
     trim: string | null;
     price: number;
     mileage: number;
@@ -25,6 +29,7 @@ export interface MatchRecord {
     drivetrain: string;
     acquiredAt: string;
     imageUrl: string | null;
+    stockNumber: string | null;
   };
   result: MatchScore;
 }
@@ -36,6 +41,8 @@ export interface MatchScope {
   dealershipId?: string;
   /** Lowest score to return. Defaults to the "good match" threshold. */
   minScore?: number;
+  /** Called for every pair a constraint rules out, with the reason. Used to explain why a vehicle is not shown. */
+  onExcluded?: (pair: { customer: MatchRecord["customer"]; vehicle: MatchRecord["vehicle"]; reason: string }) => void;
 }
 
 /** Cosine similarity of two embedding vectors, 0 when either is empty. */
@@ -63,7 +70,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
     .select(
       `id, first_name, last_name, status, assigned_user_id, last_contacted_at, users(full_name),
        customer_profiles(purchase_intent, budget_flexible),
-       customer_preferences(id, category, polarity, normalized_value, value_text, value_number, evidence_quote, conversation_id, is_active)`,
+       customer_preferences(id, category, polarity, strength, normalized_value, value_text, value_number, evidence_quote, conversation_id, is_active)`,
     )
     .in("status", ["active", "dormant"])
     .eq("customer_preferences.is_active", true);
@@ -72,7 +79,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
 
   let vehicleQuery = db
     .from("vehicles")
-    .select("id, year, make, model, trim, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, acquired_at, image_url")
+    .select("id, stock_number, year, make, model, trim, engine, body_type, drivetrain, fuel_type, transmission, mileage, price, features, status, acquired_at, image_url")
     .eq("status", "available");
   if (scope.vehicleId) vehicleQuery = vehicleQuery.eq("id", scope.vehicleId);
   if (scope.dealershipId) vehicleQuery = vehicleQuery.eq("dealership_id", scope.dealershipId);
@@ -106,6 +113,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
         id: preference.id,
         category: preference.category,
         polarity: preference.polarity,
+        strength: preference.strength,
         normalizedValue: preference.normalized_value,
         valueText: preference.value_text,
         valueNumber: preference.value_number,
@@ -114,37 +122,41 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
       })),
     };
     const customerVector = vectors.get(customer.id);
+    const customerRecord: MatchRecord["customer"] = {
+      id: customer.id, name: `${customer.first_name} ${customer.last_name}`, status: customer.status,
+      assignedUserId: customer.assigned_user_id, assignedTo: customer.users?.full_name ?? null,
+      lastContactedAt: customer.last_contacted_at,
+    };
 
     for (const vehicle of vehicles.data) {
+      const vehicleRecord: MatchRecord["vehicle"] = {
+        id: vehicle.id, label: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, year: vehicle.year, make: vehicle.make,
+        model: vehicle.model, fuelType: vehicle.fuel_type, trim: vehicle.trim, price: vehicle.price,
+        mileage: vehicle.mileage, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain, acquiredAt: vehicle.acquired_at, imageUrl: vehicle.image_url,
+        stockNumber: vehicle.stock_number,
+      };
       const vehicleVector = vectors.get(vehicle.id);
       const similarity = customerVector && vehicleVector ? cosine(customerVector, vehicleVector) : null;
       const result = scorePair(
         matchCustomer,
         {
-          id: vehicle.id, year: vehicle.year, make: vehicle.make, model: vehicle.model, bodyType: vehicle.body_type,
+          id: vehicle.id, year: vehicle.year, make: vehicle.make, model: vehicle.model, trim: vehicle.trim, engine: vehicle.engine, bodyType: vehicle.body_type,
           drivetrain: vehicle.drivetrain, fuelType: vehicle.fuel_type, transmission: vehicle.transmission,
           mileage: vehicle.mileage, price: vehicle.price, features: vehicle.features, status: vehicle.status,
         },
         similarity,
       );
-      if (result.excluded || result.score < minScore) continue;
-
-      records.push({
-        customer: {
-          id: customer.id, name: `${customer.first_name} ${customer.last_name}`, status: customer.status,
-          assignedUserId: customer.assigned_user_id, assignedTo: customer.users?.full_name ?? null,
-          lastContactedAt: customer.last_contacted_at,
-        },
-        vehicle: {
-          id: vehicle.id, label: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, trim: vehicle.trim, price: vehicle.price,
-          mileage: vehicle.mileage, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain, acquiredAt: vehicle.acquired_at, imageUrl: vehicle.image_url,
-        },
-        result,
-      });
+      if (result.excluded) {
+        scope.onExcluded?.({ customer: customerRecord, vehicle: vehicleRecord, reason: result.reason });
+        continue;
+      }
+      if (result.score < minScore) continue;
+      records.push({ customer: customerRecord, vehicle: vehicleRecord, result });
     }
   }
 
-  return records.sort((a, b) => b.result.score - a.result.score);
+  // Best fit first; between equal fits, the customer readier to buy first.
+  return records.sort((a, b) => b.result.score - a.result.score || b.result.intent - a.result.intent);
 }
 
 /**
@@ -161,7 +173,7 @@ export async function saveOpportunity(
   const { result } = record;
   const fields = {
     score: result.score,
-    suitability_score: result.suitability,
+    suitability_score: result.score,
     intent_score: result.intent,
     score_breakdown: JSON.parse(JSON.stringify({ factors: result.breakdown, cautions: result.cautions })),
     reasons: result.reasons.map((reason) => reason.text),

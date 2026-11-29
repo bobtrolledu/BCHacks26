@@ -13,7 +13,8 @@ The app has two sides, and each is kept deliberately small.
 **Staff app** (managers are the only staff who sign in)
 
 - **Board** (home page): every open lead as a card in its stage: Dormant, New, Interested, Follow-up Required, In talks. Choose **Sold** on a card to record the purchase and take it off the board. Drag a card to another column to move it; the change is saved at once and put back if saving fails. Keyboard users pick a card up with space and move it with the arrow keys, or use the stage dropdown on the card.
-- **Insights**: ask a question in plain language (or pick an example); nothing is shown until you do. The answer appears as customer–vehicle cards from the matching engine: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" (status, full reasons and the customer's own words) or "Create opportunity" (repeat clicks never make a second one). Filter the answer by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet; save questions to re-run.
+- **Insights**: ask a question in plain language (or pick an example); nothing is shown until you do. The answer appears as customer–vehicle cards from the matching engine: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" (status, full reasons and the customer's own words) or "Create opportunity" (repeat clicks never make a second one). Words about the vehicles narrow the answer: "vintage cars with the most matches" ranks only cars 30 or more years old, and "customers interested in Chevrolets" shows only Chevrolet matches. Filter the answer by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet; save questions to re-run.
+- **Match map**: the same matches as Insights, drawn as connections, in three views. *Per customer* (the default) puts one customer against every vehicle in stock: their matches joined by lines, vehicles that came close and what fell short, and every other vehicle with the one reason it was ruled out. *All matches* shows customers and vehicles in two columns with a line for each match (a dozen of each at a time, with **Show more**). *Vector map* places embedded customer profiles and vehicles by meaning, with lines to their matches when one is selected; it shows how many still need an embedding until `npm run embed:missing` has run. Choosing a customer, vehicle or line opens the explanation and the same opportunity action as Insights; the selection is kept in the address so a reload or a shared link shows the same thing.
 - **Customers**: one list with what each customer wants, last contact and stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence.
 - **Inventory**: vehicle cards, oldest first: photo, year, make and model, price, availability (editable) and the customers each one suits. Add vehicles one at a time or by CSV.
 - **Alerts**: what a customer is waiting for. When a vehicle in stock fits, the customer's manager gets a notification, once per vehicle.
@@ -105,6 +106,8 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run check:ai` | Confirm the OpenAI key reaches both models |
 | `npm run process:all` | AI extraction for every conversation, rebuild profiles, generate embeddings |
 | `npm run eval:extraction` | Grade AI extraction against the hand-written ground truth |
+| `npm run embed:missing` | Embed only the profiles, vehicles and conversations that have no embedding yet (needs an OpenAI key) |
+| `npm run compare:matching` | Run the ten matching scenarios against the real inventory and compare with `docs/matching-baseline.json` (`-- --save` saves a new baseline) |
 
 ## Architecture
 
@@ -204,7 +207,9 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 - **Staff are managers only.** The `salesperson` role stays in the database so history keeps its authors, but nobody with that role can sign in or read data. There is no screen to invite more managers; add them in Supabase (a `users` row with role `manager`).
 - Records from former salespeople in a dealership with several managers wait on the Board until a manager assigns each one. Nothing is assigned automatically in that case.
 - Matching only considers vehicles marked available, so Insights has no "include pending" option.
-- The match list on Insights is computed in memory per request, like the rest of matching.
+- The match list on Insights and the Match map is computed in memory per request, like the rest of matching.
+- **Matching by meaning has not been seen working.** Without embeddings, the scorer leaves the meaning factor out and rescales the rest, and the Match map's vector view shows its empty state. Once `npm run embed:missing` runs, both start using the vectors; the vector map's positions are a flat projection (PCA) of 1,536 dimensions, so nearness on it is approximate.
+- Misspelled brands and models are corrected against the dealership's own stock (pg_trgm). A word is only corrected when one name is clearly closest, so a typo of a brand the dealership does not stock is left as typed.
 
 - **The live AI paths have not been run end to end.** The OpenAI account had no credits during development. Extraction, AI-written summaries, embeddings and AI question parsing are implemented and their contracts are unit-tested, but `npm run process:all` and `npm run eval:extraction` have not completed against the real model. Everything else, including the rule-based fallbacks, is verified.
 - Matching is computed in memory per request, which suits one dealership. At much larger scale it should become a batch job per new vehicle or changed profile.

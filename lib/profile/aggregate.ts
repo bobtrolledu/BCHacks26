@@ -9,7 +9,7 @@
  */
 
 import type { PreferenceCategory } from "@/lib/matching/normalize";
-import { cleanText } from "@/lib/matching/normalize";
+import { cleanText, normalizeMake } from "@/lib/matching/normalize";
 
 export type IntentLevel = "low" | "medium" | "high";
 
@@ -69,7 +69,7 @@ export interface AggregationResult {
 }
 
 const SCALAR_CATEGORIES = new Set<PreferenceCategory>([
-  "budget_min", "budget_max", "budget_flexibility", "mileage_max", "year_min",
+  "budget_min", "budget_max", "budget_flexibility", "mileage_max", "year_min", "year_max",
 ]);
 
 function valueKey(pref: PreferenceInput): string {
@@ -154,12 +154,13 @@ export function aggregateProfile(preferences: PreferenceInput[], signals: Signal
       budgetFlexible: flexibility ? valueKey(flexibility) !== "strict" : null,
       mileageMax: scalar("mileage_max"),
       yearMin: scalar("year_min"),
-      preferredMakes: list("make", "include"),
+      // Brands in their canonical spelling, so profiles stored before the fix still match ("Mclaren" → "McLaren").
+      preferredMakes: unique(list("make", "include").map(normalizeMake)),
       preferredModels: list("model", "include"),
       preferredBodyTypes: list("body_type", "include"),
       preferredDrivetrains: list("drivetrain", "include"),
       preferredFuelTypes: list("fuel_type", "include"),
-      excludedMakes: list("make", "exclude"),
+      excludedMakes: unique(list("make", "exclude").map(normalizeMake)),
       excludedBodyTypes: list("body_type", "exclude"),
       desiredFeatures: list("feature", "include"),
       useCases: list("use_case", "include"),

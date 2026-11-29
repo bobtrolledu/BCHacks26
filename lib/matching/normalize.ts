@@ -38,9 +38,28 @@ const FUEL_TYPE_SYNONYMS: Record<string, FuelType> = {
   diesel: "diesel",
 };
 
+/**
+ * Brands written the way the trade writes them. Anything not listed keeps the
+ * customer's own words, title-cased; comparisons ignore case either way.
+ */
+const CANONICAL_MAKES = [
+  "Acura", "Alfa Romeo", "Aston Martin", "Audi", "Bentley", "BMW", "Bugatti", "Buick", "Cadillac", "Chevrolet", "Chrysler",
+  "Dodge", "Ferrari", "Fiat", "Ford", "Genesis", "GMC", "Honda", "HUMMER", "Hyundai", "Infiniti", "International", "Jaguar",
+  "Jeep", "Kia", "Koenigsegg", "Lamborghini", "Land Rover", "Lexus", "Lincoln", "Lotus", "Lucid", "Maserati", "Mazda",
+  "McLaren", "Mercedes-Benz", "MINI", "Mitsubishi", "Nissan", "Oldsmobile", "Plymouth", "Polestar", "Pontiac", "Porsche",
+  "Ram", "Rivian", "Rolls-Royce", "Studebaker", "Subaru", "Tesla", "Toyota", "Volkswagen", "Volvo",
+];
+
+/**
+ * Nicknames and abbreviations. Kept deliberately short: an alias is only added
+ * when it cannot mean anything else in a car conversation ("ram" is the brand,
+ * but "rover" alone is left out because "Range Rover" is a model).
+ */
 const MAKE_ALIASES: Record<string, string> = {
-  bmw: "BMW", gmc: "GMC", ram: "Ram", vw: "Volkswagen", chevy: "Chevrolet", merc: "Mercedes-Benz",
-  mercedes: "Mercedes-Benz", "mercedes benz": "Mercedes-Benz", benz: "Mercedes-Benz", "land rover": "Land Rover",
+  ...Object.fromEntries(CANONICAL_MAKES.map((make) => [cleanText(make), make])),
+  chevy: "Chevrolet", vw: "Volkswagen", merc: "Mercedes-Benz", mercedes: "Mercedes-Benz", benz: "Mercedes-Benz",
+  "mercedes amg": "Mercedes-Benz", amg: "Mercedes-Benz", beemer: "BMW", bimmer: "BMW", lambo: "Lamborghini",
+  caddy: "Cadillac", vette: "Chevrolet", "alfa": "Alfa Romeo", "aston": "Aston Martin", "rolls": "Rolls-Royce",
 };
 
 /** Lowercases, replaces punctuation with spaces and collapses whitespace. */
@@ -65,9 +84,20 @@ export function normalizeFuelType(value: string): FuelType | null {
   return FUEL_TYPE_SYNONYMS[cleanText(value)] ?? null;
 }
 
+/** A brand in its canonical spelling ("mclaren" → "McLaren", "chevy" → "Chevrolet"). */
 export function normalizeMake(value: string): string {
   const cleaned = cleanText(value);
   return MAKE_ALIASES[cleaned] ?? titleCase(cleaned);
+}
+
+/** True when two brand names mean the same brand, whatever their case or spelling ("Mclaren" and "McLaren"). */
+export function sameMake(a: string, b: string): boolean {
+  return cleanText(normalizeMake(a)) === cleanText(normalizeMake(b));
+}
+
+/** Every alias and canonical spelling of brands, for reading free text. */
+export function makeAliases(): Record<string, string> {
+  return MAKE_ALIASES;
 }
 
 /** Features and models are compared in cleaned lowercase form. */
@@ -83,7 +113,7 @@ export function drivetrainSatisfies(vehicle: string, wanted: string): boolean {
 
 export type PreferenceCategory =
   | "make" | "model" | "body_type" | "drivetrain" | "fuel_type" | "transmission" | "feature"
-  | "budget_min" | "budget_max" | "budget_flexibility" | "mileage_max" | "year_min" | "use_case";
+  | "budget_min" | "budget_max" | "budget_flexibility" | "mileage_max" | "year_min" | "year_max" | "use_case" | "performance";
 
 /**
  * Standard form of a preference value for its category, or null when the text
@@ -105,6 +135,7 @@ export function normalizePreferenceValue(category: PreferenceCategory, value: st
     case "feature":
     case "transmission":
     case "use_case":
+    case "performance":
       return normalizeFreeText(value);
     default:
       return null;

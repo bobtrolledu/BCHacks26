@@ -4,6 +4,7 @@
  *
  * Run with: npm run process:all            (demo dealership)
  *           npm run process:all -- --embeddings-only
+ *           npm run embed:missing          (embeddings only, skipping anything already embedded)
  */
 import { loadEnvConfig } from "@next/env";
 import { DEMO_DEALERSHIP } from "./seed/data/users";
@@ -36,7 +37,8 @@ async function pool<T>(items: T[], label: string, worker: (item: T) => Promise<v
 }
 
 async function main() {
-  const embeddingsOnly = process.argv.includes("--embeddings-only");
+  const missingOnly = process.argv.includes("--missing-only");
+  const embeddingsOnly = missingOnly || process.argv.includes("--embeddings-only");
   const { createAdminClient } = await import("@/lib/supabase/admin");
   const { processConversation } = await import("@/lib/ai/process");
   const { refreshCustomerProfile } = await import("@/lib/ai/profile");
@@ -75,7 +77,15 @@ async function main() {
   if (vehicles.error) throw new Error(vehicles.error.message);
   if (profiles.error) throw new Error(profiles.error.message);
 
-  const count = await storeEmbeddings(db, [
+  // With --missing-only, sources that already have an embedding are left as they are.
+  const embedded = new Set<string>();
+  if (missingOnly) {
+    const existing = await db.from("embeddings").select("content_type, source_id")
+      .eq("dealership_id", dealershipId).eq("chunk_index", 0);
+    if (existing.error) throw new Error(existing.error.message);
+    for (const row of existing.data) embedded.add(`${row.content_type}:${row.source_id}`);
+  }
+  const sources = [
     ...conversations.data.filter((conversation) => conversation.direction !== "outbound").map((conversation) => ({
       type: "conversation" as const, sourceId: conversation.id, dealershipId,
       text: conversation.subject ? `${conversation.subject}\n\n${conversation.content}` : conversation.content,
@@ -86,7 +96,9 @@ async function main() {
     ...vehicles.data.map((vehicle) => ({
       type: "vehicle" as const, sourceId: vehicle.id, dealershipId, text: vehicleEmbeddingText(vehicle),
     })),
-  ]);
+  ].filter((source) => !embedded.has(`${source.type}:${source.sourceId}`));
+  if (missingOnly) console.log(`  ${sources.length} sources have no embedding yet`);
+  const count = await storeEmbeddings(db, sources);
   console.log(`  stored ${count} embeddings`);
 
   if (failures > 0) {

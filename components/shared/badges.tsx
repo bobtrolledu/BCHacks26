@@ -36,14 +36,18 @@ export function StatusBadge({ value, label }: { value: string | null | undefined
   );
 }
 
-/** Match score out of 100: 80+ is a strong match, 65–79 a good match. */
+const TIER = {
+  strong: { label: "Strong match", tone: "green" },
+  good: { label: "Good match", tone: "amber" },
+  weak: { label: "Possible match", tone: "gray" },
+} as const satisfies Record<string, { label: string; tone: Tone }>;
+
+/** How well a vehicle fits, in words. Raw scores are not shown to managers; they appear only in the match breakdown. */
+export function TierBadge({ tier }: { tier: keyof typeof TIER }) {
+  return <Badge variant="outline" className={cn("font-medium", TONES[TIER[tier].tone])}>{TIER[tier].label}</Badge>;
+}
+
+/** The tier for a fit score out of 100: 80+ strong, 65–79 good, below that possible. */
 export function ScoreBadge({ score }: { score: number }) {
-  const tone: Tone = score >= 80 ? "green" : score >= 65 ? "amber" : "gray";
-  const label = score >= 80 ? "Strong match" : score >= 65 ? "Good match" : "Weak match";
-  return (
-    <Badge variant="outline" className={cn("gap-1.5 font-medium tabular-nums", TONES[tone])} title={label}>
-      <span className="font-semibold">{score}</span>
-      <span className="font-normal">/ 100</span>
-    </Badge>
-  );
+  return <TierBadge tier={score >= 80 ? "strong" : score >= 65 ? "good" : "weak"} />;
 }

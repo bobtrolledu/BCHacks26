@@ -371,6 +371,7 @@ export type Database = {
           polarity: Database["public"]["Enums"]["pref_polarity"]
           source: Database["public"]["Enums"]["data_source"]
           stated_at: string
+          strength: Database["public"]["Enums"]["preference_strength"]
           superseded_by: string | null
           updated_at: string
           value_number: number | null
@@ -391,6 +392,7 @@ export type Database = {
           polarity?: Database["public"]["Enums"]["pref_polarity"]
           source: Database["public"]["Enums"]["data_source"]
           stated_at: string
+          strength?: Database["public"]["Enums"]["preference_strength"]
           superseded_by?: string | null
           updated_at?: string
           value_number?: number | null
@@ -411,6 +413,7 @@ export type Database = {
           polarity?: Database["public"]["Enums"]["pref_polarity"]
           source?: Database["public"]["Enums"]["data_source"]
           stated_at?: string
+          strength?: Database["public"]["Enums"]["preference_strength"]
           superseded_by?: string | null
           updated_at?: string
           value_number?: number | null
@@ -1382,6 +1385,20 @@ export type Database = {
         Args: { target_dealership: string }
         Returns: Json
       }
+      resolve_vehicle_terms: {
+        Args: {
+          min_margin?: number
+          min_similarity?: number
+          target_dealership: string
+          terms: string[]
+        }
+        Returns: {
+          kind: string
+          score: number
+          term: string
+          value: string
+        }[]
+      }
       search_conversations: {
         Args: { match_count?: number; search_query: string }
         Returns: {
@@ -1456,13 +1473,16 @@ export type Database = {
         | "fuel_type"
         | "transmission"
         | "feature"
+        | "performance"
         | "budget_min"
         | "budget_max"
         | "budget_flexibility"
         | "mileage_max"
         | "year_min"
+        | "year_max"
         | "use_case"
       pref_polarity: "include" | "exclude"
+      preference_strength: "required" | "preferred" | "flexible"
       run_status: "success" | "skipped" | "failed"
       task_status: "open" | "done" | "dismissed"
       user_role: "manager" | "salesperson"
@@ -1645,14 +1665,17 @@ export const Constants = {
         "fuel_type",
         "transmission",
         "feature",
+        "performance",
         "budget_min",
         "budget_max",
         "budget_flexibility",
         "mileage_max",
         "year_min",
+        "year_max",
         "use_case",
       ],
       pref_polarity: ["include", "exclude"],
+      preference_strength: ["required", "preferred", "flexible"],
       run_status: ["success", "skipped", "failed"],
       task_status: ["open", "done", "dismissed"],
       user_role: ["manager", "salesperson"],

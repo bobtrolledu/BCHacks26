@@ -9,26 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/api/client";
-import type { InsightQueryResponse, InsightResult } from "@/lib/insights/types";
+import { answerHref } from "@/lib/insights/answer-href";
+import type { InsightQueryResponse } from "@/lib/insights/types";
 
 const EXAMPLES = [
   "Find customers who wanted an AWD performance sedan under $100,000 but never purchased",
   "Find dormant customers who match current inventory",
   "Find vehicles with the highest potential customer demand",
 ];
-
-/**
- * The URL for showing an answer as match cards: the customers (or vehicles) it
- * found, with the question kept as the label. Filters already set are kept.
- */
-export function answerHref(pathname: string, current: URLSearchParams, question: string, result: Pick<InsightResult, "customers" | "vehicles">): string {
-  const next = new URLSearchParams(current);
-  for (const key of ["ids", "vehicles", "question", "page"]) next.delete(key);
-  next.set("question", question);
-  if (result.customers.length > 0) next.set("ids", result.customers.map((customer) => customer.id).join(","));
-  else next.set("vehicles", (result.vehicles.length > 0 ? result.vehicles.map((vehicle) => vehicle.id) : ["none"]).join(","));
-  return `${pathname}?${next.toString()}`;
-}
 
 /**
  * Ask a question in plain language. The answer filters the match cards below

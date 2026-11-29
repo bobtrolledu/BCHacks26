@@ -14,13 +14,15 @@ export const PREFERENCE_CATEGORY_LABELS: Record<Enums<"pref_category">, string> 
   budget_flexibility: "Budget flexibility",
   mileage_max: "Maximum mileage",
   year_min: "Earliest model year",
+  year_max: "Latest model year",
+  performance: "Performance",
   use_case: "Used for",
 };
 
 /** Display order of preference groups on the customer profile. */
 export const PREFERENCE_CATEGORY_ORDER: Enums<"pref_category">[] = [
   "make", "model", "body_type", "drivetrain", "fuel_type", "transmission", "budget_max", "budget_min",
-  "budget_flexibility", "feature", "use_case", "mileage_max", "year_min",
+  "budget_flexibility", "feature", "performance", "use_case", "mileage_max", "year_min", "year_max",
 ];
 
 interface PreferenceValue {
@@ -38,6 +40,7 @@ export function preferenceLabel(preference: PreferenceValue): string {
     if (category === "budget_min") return `From ${formatMoney(number)}`;
     if (category === "mileage_max") return `Under ${formatNumber(number)} km`;
     if (category === "year_min") return `${number} or newer`;
+    if (category === "year_max") return `${number} or older`;
     return formatNumber(number);
   }
   const text = preference.normalized_value ?? preference.value_text ?? "";

@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { loadEnvConfig } from "@next/env";
 import { normalizePreferenceValue } from "@/lib/matching/normalize";
+import { strengthForQuote } from "@/lib/matching/read-text";
 import { rebuildCustomerProfile } from "@/lib/profile/rebuild";
 import type { TablesInsert } from "@/types/database";
 import { backgroundCustomers } from "./data/background";
@@ -101,6 +102,9 @@ async function main() {
   const preferenceRows: TablesInsert<"customer_preferences">[] = [];
 
   allCustomers.forEach((customer, index) => {
+    const budgetFlexibility = customer.conversations.flatMap((conversation) => conversation.preferences ?? [])
+      .filter((preference) => preference.category === "budget_flexibility")
+      .map((preference) => normalizePreferenceValue("budget_flexibility", String(preference.value)) as "strict" | "flexible").at(-1) ?? null;
     const customerId = randomUUID();
     customerIds.set(customer.key, customerId);
     const contactDays = customer.conversations.filter((c) => c.direction !== "internal").map((c) => c.daysAgo);
@@ -152,6 +156,7 @@ async function main() {
           value_text: isNumber ? null : String(preference.value),
           value_number: isNumber ? Number(preference.value) : null,
           normalized_value: isNumber ? null : normalizePreferenceValue(preference.category, String(preference.value)),
+          strength: strengthForQuote(preference.category, preference.quote, budgetFlexibility),
           confidence: 1, evidence_quote: preference.quote, stated_at: occurredAt, source: "seed",
         });
       }

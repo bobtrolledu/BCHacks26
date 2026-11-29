@@ -4,6 +4,8 @@
 
 **Branch:** `phase-12-hybrid-matching`, cut from `phase-11-crm-simplification`. One commit per phase.
 
+**Status (2026-11-28):** phases 1–7 built. Migrations 11 and 12 are applied to the hosted database. Unit tests, lint, typecheck, build, `verify:db` and the end-to-end smoke test pass; `compare:matching` shows the before/after table. Not verified: matching by meaning and the vector map with real points, because there are no embeddings yet (no OpenAI credits). Changes from this plan are recorded as D38–D41 in `docs/IMPLEMENTATION_PLAN.md`; the main one is that `embed:missing` is a flag on `process:all`, not a separate script.
+
 **Rules for every step**
 
 - One matching service. Insights, Match map, the customer page, the inventory buyers panel, the portal, the shop and automations all read from it. Nothing computes matches on its own.

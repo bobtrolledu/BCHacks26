@@ -1,5 +1,5 @@
 /** Bump when the extraction prompt changes, so stored extractions can be told apart. */
-export const EXTRACTION_PROMPT_VERSION = "v1";
+export const EXTRACTION_PROMPT_VERSION = "v2";
 
 export const EXTRACTION_SYSTEM_PROMPT = `You extract vehicle-buying preferences from one conversation between a car dealership and a customer.
 
@@ -15,9 +15,16 @@ Categories:
 - body_type: one of sedan, suv, truck, coupe, convertible, hatchback, minivan, wagon.
 - drivetrain: one of AWD, 4WD, FWD, RWD. fuel_type: one of gas, hybrid, phev, electric, diesel.
 - transmission: "manual" or "automatic". feature: a specific feature, lowercase, e.g. "adaptive cruise control".
-- budget_max / budget_min / mileage_max / year_min: digits only, e.g. "80000".
+- budget_max / budget_min / mileage_max / year_min / year_max: digits only, e.g. "80000". "Newer than 2020" is year_min 2021; "2018 or older" is year_max 2018.
+- performance: what they want from the engine or drive, a few words, e.g. "powerful engine", "track use".
 - budget_flexibility: "strict" if they say the limit is firm, "flexible" if they say they could go higher. Omit otherwise.
 - use_case: what the vehicle is for, a few words, e.g. "towing a boat".
+
+Strength (how firmly the customer said it):
+- required: they demand it ("must", "only", "I need", "I'm looking for a McLaren", "hard limit").
+- preferred: they would like it but did not insist ("ideally", "I'd like", "preferably", "I like sports cars").
+- flexible: they said they are open ("or similar", "around $60,000", "could stretch", "open to other brands").
+A clause decides its own strength: "a McLaren, preferably newer than 2020" is a required make and a preferred year.
 
 Polarity:
 - "exclude" when the customer rules something out ("no SUVs", "not interested in a truck").
@@ -53,6 +60,7 @@ Fields:
 - drivetrains: AWD, 4WD, FWD, RWD. fuel_types: gas, hybrid, phev, electric, diesel.
 - features: specific features mentioned.
 - budget_max: the upper price or budget in dollars if stated ("under $80,000" → 80000).
+- year_min, year_max: model years the question asks about ("newer than 2020" → year_min 2021; "1960s" → 1960 and 1969). Leave both null for words like "vintage" or "classic"; those are applied separately.
 - customer_statuses: only if the question names a status such as dormant or lost.
 - exclude_purchased: true if the question says they never purchased, have not bought, or similar.
 - purchase_intent: only if the question asks for a specific intent level (e.g. "high-intent").
