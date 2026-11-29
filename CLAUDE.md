@@ -17,7 +17,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 ## Where things are
 
-- Build status and the decisions made during the build (D19–D36) are at the top of the implementation plan.
+- Build status and the decisions made during the build (D19–D37) are at the top of the implementation plan.
 - The demo inventory is real data in `scripts/seed/data/inventory.json`; vehicle keys in seed data and tests are stock numbers in lowercase.
 - The demo walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 - `npm run smoke` changes data. Use `npm run test:e2e`, which reseeds before and after.

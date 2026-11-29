@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bookmark, Link2 } from "lucide-react";
+import { Bookmark, Link2, Sparkles } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { InsightQueryPanel } from "@/components/insights/insight-query-panel";
 import { MatchCard } from "@/components/insights/match-card";
@@ -41,6 +41,16 @@ function Filters() {
 
 async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = firstValues(await searchParams);
+  // Nothing is shown until the manager asks something; the answer decides which cards appear.
+  if (!params.question) {
+    return (
+      <EmptyState
+        icon={Sparkles}
+        title="Ask a question to see matches"
+        description="Ask about your customers and inventory above, or pick an example. The answer appears here as cards you can act on."
+      />
+    );
+  }
   const filters = matchCardFiltersSchema.parse(params);
   const { cards, total } = await listMatchCards(await createClient(), filters);
   if (cards.length === 0) {
@@ -54,6 +64,7 @@ async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) 
   }
   return (
     <>
+      <Filters />
       <p className="text-sm text-muted-foreground">{total} {total === 1 ? "match" : "matches"}, best fit first</p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => <MatchCard key={`${card.customer.id}:${card.vehicle.id}`} card={card} />)}
@@ -107,12 +118,11 @@ export default function InsightsPage({ searchParams }: PageProps<"/admin/insight
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Insights"
-        description="Customers matched to vehicles in stock, best fit first. Open the opportunity, or create one in a click."
+        description="Ask about your customers and inventory. The answer shows who fits which vehicle in stock; open the opportunity, or create one in a click."
         actions={<Suspense fallback={null}><SavedQuestions /></Suspense>}
       />
       <Suspense fallback={null}>
         <InsightQueryPanel />
-        <Filters />
       </Suspense>
       <Suspense fallback={<CardGridSkeleton cards={6} />}>
         <Cards searchParams={searchParams} />

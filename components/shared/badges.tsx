@@ -16,7 +16,7 @@ const STATUS_TONES: Record<string, Tone> = {
   // customer status
   active: "green", dormant: "amber", purchased: "blue", lost: "gray",
   // lead status
-  new: "blue", interested: "green", follow_up_required: "amber", re_engaged: "green", converted: "blue",
+  new: "blue", interested: "green", follow_up_required: "amber", in_talks: "green", re_engaged: "green", converted: "blue",
   // opportunity status
   contacted: "blue", dismissed: "gray", won: "green",
   // intent

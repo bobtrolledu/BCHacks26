@@ -23,14 +23,14 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data. T
 
 | # | Where | What to do | What to say |
 |---|-------|------------|-------------|
-| 1 | **Board** | Drag a lead (for example Ben Carter) from New to Interested. Reload the page. | "Every lead, by stage. Moving one is a drag, and it sticks." |
-| 2 | **Insights** | Point at the first cards; click **Create opportunity** on one, then **Open opportunity**. | "Who fits which car in stock, why, and the one thing to do next." |
+| 1 | **Board** | Drag a lead (for example Ben Carter) from New to Interested. Reload the page. Then choose **Sold** on a card. | "Every open lead, by stage. Moving one is a drag, and it sticks. A sale takes it off the board." |
+| 2 | **Insights** | Click an example question; on a card click **Create opportunity**, then **Open opportunity**. | "Ask, and you see who fits which car in stock, why, and the one thing to do next." |
 | 3 | **Customers → James Miller** | Click the **AWD** or **Mercedes-Benz** preference chip to show the quote. Scroll to the original email. | "James emailed three months ago. Nothing fit, and he was forgotten. Every preference links back to his own words, and the original message is never altered." |
 | 4 | Same page, **Vehicle recommendations** | Show the Mercedes-AMG C 63 score, the reasons and the quoted evidence. | "The match is scored by plain code, not the AI, and every reason cites evidence. He said no SUVs, so he will never be shown one." |
 | 5 | **Customer side** (second browser) | Open `/shop`, click **Try an example** to see matches with no account. Click **Create an account to save**, sign up, and save the form that comes pre-filled. Tap **I'm interested** on a vehicle. | "A buyer describes what they want in their own words and sees real stock that fits, with no account. To keep it, they sign up, and what they typed comes with them. One button to raise their hand." |
 | 6 | Back in the staff app, **Customers** | Show the new customer at the top; open them to show the portal message and the priority task. Open the bell. | "That sign-up is already a lead, with what they want in their own words and a task for the team. Nothing was sent to anyone automatically." |
 | 7 | **Inventory** | Filter to aging. Click **Buyers** on a vehicle. | "Aging stock, and the customers who asked for exactly this." |
-| 8 | **Insights** | Click the first example question. | "A manager asks in plain English, and the cards narrow to the answer." |
+| 8 | **Insights** | Type your own question. | "A manager asks in plain English; the answer is cards they can act on." |
 | 9 | **Automations** | Click **Run now** on *Dormant lead recovery* twice. | "Follow-up tasks for every dormant customer. Run it twice and it creates nothing new." |
 
 A ready-made customer login also exists: `james@deadstock.demo`, same password, linked to James Miller.

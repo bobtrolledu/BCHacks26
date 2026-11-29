@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** The old Follow-ups list. Insights now shows the same customer–vehicle pairs, with open opportunities as a filter. */
+/** The old Follow-ups list. Its customer–vehicle pairs are now on Insights. */
 export default function FollowUpsRedirect(): never {
-  redirect("/admin/insights?show=open");
+  redirect("/admin/insights");
 }

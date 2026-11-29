@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { BOARD_STAGES } from "@/lib/leads";
 import type { Database, Enums } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
@@ -21,7 +22,7 @@ export interface LeadRow {
   nextAction: string | null;
 }
 
-/** Leads (customers) for the board, with what they want, their best saved match and next open task. Capped at 200 rows. */
+/** Open leads (customers in a board stage) with what they want, their best saved match and next open task. Capped at 200 rows. */
 export async function listLeads(db: Db, filters: LeadFilters): Promise<LeadRow[]> {
   let query = db
     .from("customers")
@@ -31,6 +32,8 @@ export async function listLeads(db: Db, filters: LeadFilters): Promise<LeadRow[]
        opportunities(score, status, vehicles(year, make, model)),
        tasks(title, status, due_at)`,
     )
+    // Only open leads are on the board; sold (and older closed stages) drop off.
+    .in("lead_status", [...BOARD_STAGES])
     .order("last_contacted_at", { ascending: false, nullsFirst: false })
     .limit(200);
   const search = filters.q?.replace(/[%,()*\\]/g, " ").trim();

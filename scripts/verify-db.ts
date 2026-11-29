@@ -99,9 +99,9 @@ async function main() {
   const vehicles = await count(manager, "vehicles");
   const conversations = await count(manager, "conversations");
   const opportunities = await count(manager, "opportunities");
-  expect("customers in range 30-50", customers >= 30 && customers <= 50, String(customers));
+  expect("customers in range 15-30", customers >= 15 && customers <= 30, String(customers));
   expect("vehicles in range 40-100", vehicles >= 40 && vehicles <= 100, String(vehicles));
-  expect("conversations in range 100-150", conversations >= 100 && conversations <= 150, String(conversations));
+  expect("conversations in range 50-100", conversations >= 50 && conversations <= 100, String(conversations));
   expect("opportunities in range 10-15", opportunities >= 10 && opportunities <= 15, String(opportunities));
   expect("users visible to manager = 4", (await count(manager, "users")) === 4);
 

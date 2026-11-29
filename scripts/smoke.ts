@@ -58,7 +58,7 @@ async function send(path: string, method: string, cookie: string, body?: unknown
 /** Customer directory and profile, checked against the seeded scenarios. */
 async function customerIntelligenceChecks(cookie: string) {
   const list = await get("/customers", cookie);
-  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 38"));
+  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 20"));
 
   const search = await get("/customers?q=miller", cookie);
   const jamesId = search.body.match(/\/customers\/([0-9a-f-]{36})/)?.[1];
@@ -80,7 +80,7 @@ async function customerIntelligenceChecks(cookie: string) {
 
   expect("customer list has no salesperson column or filter", !list.body.includes("Salesperson"));
   const followUps = await get("/customers/matches", cookie);
-  expect("old follow-ups address opens Insights with open opportunities", followUps.status === 307 && followUps.location.endsWith("/admin/insights?show=open"));
+  expect("old follow-ups address opens Insights", followUps.status === 307 && followUps.location.endsWith("/admin/insights"));
 
   const badConversation = await send("/api/conversations", "POST", cookie, { customerId: jamesId, type: "call", direction: "inbound", content: "" });
   expect("empty conversation is rejected", badConversation.status === 400);
@@ -102,7 +102,7 @@ async function searchChecks(cookie: string) {
   expect("demo search ranks James Miller first", names[0] === "James Miller", names[0]);
   expect("demo search shows evidence from his email",
     !!demo.results.find((result) => result.name === "James Miller")?.evidence.some((item) => item.quote.includes("AWD sedan")));
-  expect("demo search excludes SUV-only and over-budget customers", !names.includes("Thomas Reid") && !names.includes("Grace Morales"));
+  expect("demo search excludes SUV-only and over-budget customers", !names.includes("Thomas Reid") && !names.includes("Henry Clarke"));
 
   const reworded = await search("who asked about all-wheel-drive sedans with a budget below 100k and hasn't bought yet?");
   expect("reworded question still finds James Miller", reworded.results.some((result) => result.name === "James Miller"));
@@ -111,7 +111,7 @@ async function searchChecks(cookie: string) {
   expect("Porsche 911 search finds both enthusiasts", porsche.includes("Marcus Lindqvist") && porsche.includes("Henry Clarke"), porsche.join(", "));
 
   const sedans = (await search("Find customers who were looking for AWD sedans")).results.map((result) => result.name);
-  expect("AWD sedan search finds the demand-gap customers", sedans.length >= 8 && sedans.includes("Olivia Bennett"), `${sedans.length} found`);
+  expect("AWD sedan search finds the demand-gap customers", sedans.length >= 4 && sedans.includes("Olivia Bennett"), `${sedans.length} found`);
   expect("AWD sedan search leaves out truck and SUV buyers", !sedans.includes("Tunde Adeyemi") && !sedans.includes("Thomas Reid"));
 
   const suvs = (await search("Find customers who were looking for SUVs")).results.map((result) => result.name);
@@ -203,7 +203,11 @@ async function adminChecks(manager: string) {
 
   // Board: stages, cards and a stage change that survives a reload.
   const board = await get("/admin/board", manager);
-  expect("board shows all seven stages", ["New", "Interested", "Follow-up Required", "Dormant", "Re-engaged", "Converted", "Lost"].every((stage) => board.body.includes(`aria-label="${stage}"`)));
+  const stageOrder = ["Dormant", "New", "Interested", "Follow-up Required", "In talks"].map((stage) => board.body.indexOf(`<section aria-label="${stage}"`));
+  expect("board columns are Dormant, New, Interested, Follow-up Required, In talks, in that order",
+    stageOrder.every((index, position) => index > -1 && (position === 0 || index > stageOrder[position - 1])), stageOrder.join(","));
+  expect("board has no Sold, Converted, Lost or Re-engaged column",
+    ["Sold", "Converted", "Lost", "Re-engaged"].every((stage) => !board.body.includes(`<section aria-label="${stage}"`)));
   expect("board shows lead cards with interest, match and next step", board.body.includes("James Miller") && board.body.includes("Match:") && board.body.includes("Next:"));
   expect("board has no ownership notice in a one-manager dealership", !board.body.includes("need an owner") && !board.body.includes("needs an owner"));
   const before = await admin.from("customers").select("id, lead_status, email, assigned_user_id, customer_profiles(summary)").eq("dealership_id", demo).eq("last_name", "Carter").single();
@@ -219,26 +223,42 @@ async function adminChecks(manager: string) {
   expect("a failed move is rejected and changes nothing",
     (await send(`/api/customers/${before.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "maybe" })).status === 400
       && (await admin.from("customers").select("lead_status").eq("id", before.data!.id).single()).data?.lead_status === "interested");
+  const tunde = (await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Adeyemi").single()).data!;
+  expect("In talks is a stage leads can be in", column(reloaded.body, "In talks").includes("Tunde Adeyemi"));
+  expect("lost and re-engaged are no longer offered",
+    (await send(`/api/customers/${tunde.id}/lead-status`, "PATCH", manager, { leadStatus: "lost" })).status === 400
+      && (await send(`/api/customers/${tunde.id}/lead-status`, "PATCH", manager, { leadStatus: "re_engaged" })).status === 400);
+  const diego = (await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Fernandez").single()).data!;
+  expect("Sold is offered on each card", board.body.includes(">Sold<") || board.body.includes("Sold"));
+  const sold = await send(`/api/customers/${diego.id}/lead-status`, "PATCH", manager, { leadStatus: "converted" });
+  const soldRow = (await admin.from("customers").select("status, lead_status, purchased_at").eq("id", diego.id).single()).data!;
+  const afterSale = await get("/admin/board", manager);
+  expect("marking a lead Sold records the purchase and takes it off the board",
+    sold.status === 200 && soldRow.status === "purchased" && soldRow.purchased_at !== null && !afterSale.body.includes("Diego Fernandez"));
   expect("board search narrows the cards", (await get("/admin/board?q=priya", manager)).body.includes("Priya Shah") && !(await get("/admin/board?q=priya", manager)).body.includes("James Miller"));
 
   // Insights: cards with one action each, and the filters.
-  const cards = await get("/admin/insights", manager);
+  const blank = await get("/admin/insights", manager);
+  expect("insights shows no cards until a question is asked",
+    blank.body.includes("Ask a question to see matches") && !blank.body.includes("Create opportunity") && !blank.body.includes("Open opportunity"));
+  const answer = (filters = "") => get(`/admin/insights?question=${encodeURIComponent("All matches")}${filters}`, manager);
+  const cards = await answer();
   const total = (body: string) => Number(body.replace(/<!-- -->/g, "").match(/(\d+) match(?:es)?, best fit first/)?.[1] ?? -1);
-  expect("insights shows match cards with photo, price, explanation and an action",
-    cards.body.includes("/imagetag/") && cards.body.includes("Create opportunity") && cards.body.includes("Open opportunity") && cards.body.includes("Details")
+  expect("an answered question shows match cards with photo, price, explanation and one action (no Details button)",
+    cards.body.includes("/imagetag/") && cards.body.includes("Create opportunity") && cards.body.includes("Open opportunity") && !cards.body.includes(">Details<")
       && /\$[\d,]+/.test(cards.body) && !cards.body.includes("<table"));
   expect("insights has no charts", !cards.body.includes("recharts") && !cards.body.includes("How long stock has been on the lot"));
   const all = total(cards.body);
-  const open = total((await get("/admin/insights?show=open", manager)).body);
-  const fresh = total((await get("/admin/insights?show=new", manager)).body);
+  const open = total((await answer("&show=open")).body);
+  const fresh = total((await answer("&show=new")).body);
   expect("open and not-yet-acted-on filters split the matches", all > 0 && open > 0 && fresh > 0 && open + fresh <= all, `${all} = ${open} open + ${fresh} new + closed`);
-  expect("strong-only shows fewer matches", total((await get("/admin/insights?relevance=strong", manager)).body) < all);
-  const james = (await get("/admin/insights?customer=miller", manager)).body;
+  expect("strong-only shows fewer matches", total((await answer("&relevance=strong")).body) < all);
+  const james = (await answer("&customer=miller")).body;
   expect("customer search finds only that customer", james.includes("James Miller") && !james.includes("Priya Shah"));
-  const porsches = (await get("/admin/insights?vehicle=porsche", manager)).body;
+  const porsches = (await answer("&vehicle=porsche")).body;
   expect("vehicle search finds only those vehicles", porsches.includes("Porsche") && !porsches.includes("Mercedes-Benz C-Class"));
-  expect("within-budget filter hides over-budget pairs", total((await get("/admin/insights?budget=within", manager)).body) <= all);
-  expect("aging focus works", total((await get("/admin/insights?focus=aging", manager)).body) >= 0);
+  expect("within-budget filter hides over-budget pairs", total((await answer("&budget=within")).body) <= all);
+  expect("aging focus works", total((await answer("&focus=aging")).body) >= 0);
 
   // Creating from a card: repeated clicks land on one opportunity.
   const pair = await admin.from("vehicles").select("id").eq("dealership_id", demo).eq("stock_number", "AU-2414").single();
@@ -258,7 +278,7 @@ async function adminChecks(manager: string) {
     porsche.result.customers.some((customer) => customer.name === "Marcus Lindqvist" && customer.bestMatch?.label.includes("911")) &&
     porsche.result.vehicles.length > 0 && porsche.result.evidence.length > 0 && porsche.result.suggestedAction.length > 10);
   const sedans = await ask("Find customers who were looking for AWD sedans");
-  expect("insight: AWD sedan question counts the demand-gap customers", sedans.result.count >= 8, `${sedans.result.count}`);
+  expect("insight: AWD sedan question counts the demand-gap customers", sedans.result.count >= 4, `${sedans.result.count}`);
   const dormantMatches = await ask("Find dormant customers who match current inventory");
   expect("insight: dormant customers matching inventory includes James and Aisha, all with a match",
     ["James Miller", "Aisha Rahman"].every((name) => dormantMatches.result.customers.some((customer) => customer.name === name)) &&
@@ -432,7 +452,7 @@ async function automationChecks(manager: string) {
     (await get("/admin/automations", manager)).body.includes("Nothing is ever sent to a customer automatically"));
 
   const dormantFirst = await runNow(idOf("dormant_lead_recovery"));
-  expect("dormant lead recovery creates follow-up tasks", dormantFirst.status === "success" && dormantFirst.itemsCreated >= 6, `${dormantFirst.itemsCreated} tasks`);
+  expect("dormant lead recovery creates follow-up tasks", dormantFirst.status === "success" && dormantFirst.itemsCreated >= 4, `${dormantFirst.itemsCreated} tasks`);
   const dormantSecond = await runNow(idOf("dormant_lead_recovery"));
   expect("dormant lead recovery is idempotent (second run creates nothing)", dormantSecond.status === "success" && dormantSecond.itemsCreated === 0);
   const james = await admin.from("customers").select("id, tasks(id, status, title)").eq("dealership_id", demo).eq("last_name", "Miller").single();

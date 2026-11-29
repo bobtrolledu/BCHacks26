@@ -1430,6 +1430,7 @@ export type Database = {
         | "new"
         | "interested"
         | "follow_up_required"
+        | "in_talks"
         | "dormant"
         | "re_engaged"
         | "converted"
@@ -1615,6 +1616,7 @@ export const Constants = {
         "new",
         "interested",
         "follow_up_required",
+        "in_talks",
         "dormant",
         "re_engaged",
         "converted",

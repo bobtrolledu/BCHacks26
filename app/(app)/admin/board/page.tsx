@@ -45,7 +45,7 @@ async function Board({ searchParams }: { searchParams: Promise<SearchParams> }) 
 export default function BoardPage({ searchParams }: PageProps<"/admin/board">) {
   return (
     <>
-      <PageHeader title="Board" description="Every lead by stage. Drag a card to move it; open a name for the full history." />
+      <PageHeader title="Board" description="Every open lead by stage. Drag a card to move it; choose Sold on a card to take it off the board." />
       <Suspense fallback={null}>
         <Reviews />
       </Suspense>

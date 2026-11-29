@@ -114,7 +114,7 @@ export function InsightQueryPanel() {
               <span className="font-medium">&ldquo;{activeQuestion}&rdquo;</span>
               {response && response.query === activeQuestion && <span className="text-muted-foreground">: {response.result.summary}</span>}
             </p>
-            <Button size="sm" variant="ghost" onClick={clear}><X className="size-4" aria-hidden /> Show all matches</Button>
+            <Button size="sm" variant="ghost" onClick={clear}><X className="size-4" aria-hidden /> Clear question</Button>
           </div>
           {response && response.query === activeQuestion && (
             <>

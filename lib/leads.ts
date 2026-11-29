@@ -1,21 +1,30 @@
 import type { Enums } from "@/types/database";
 
-export const LEAD_STAGES = ["new", "interested", "follow_up_required", "dormant", "re_engaged", "converted", "lost"] as const satisfies readonly Enums<"lead_status">[];
+/** Columns on the lead board, in pipeline order. */
+export const BOARD_STAGES = ["dormant", "new", "interested", "follow_up_required", "in_talks"] as const satisfies readonly Enums<"lead_status">[];
+
+/**
+ * Stages a manager can choose. "Sold" is the converted stage: it marks the
+ * customer as purchased and takes them off the board. Older stages (lost,
+ * re-engaged) stay in the database for history but are no longer offered.
+ */
+export const LEAD_STAGES = [...BOARD_STAGES, "converted"] as const satisfies readonly Enums<"lead_status">[];
 
 export const LEAD_STAGE_LABELS: Record<Enums<"lead_status">, string> = {
+  dormant: "Dormant",
   new: "New",
   interested: "Interested",
   follow_up_required: "Follow-up Required",
-  dormant: "Dormant",
+  in_talks: "In talks",
+  converted: "Sold",
   re_engaged: "Re-engaged",
-  converted: "Converted",
   lost: "Lost",
 };
 
 /**
  * The customer record changes that go with moving a lead to a new stage, so
  * the lead stage and the customer status never contradict each other
- * (a converted lead is a purchased customer and stops being matched).
+ * (a sold lead is a purchased customer and stops being matched).
  */
 export function customerUpdateForLeadStage(
   stage: Enums<"lead_status">,

@@ -23,7 +23,7 @@ export function LeadStageSelect({ customerId, stage, customerName }: { customerI
             toast.error(result.error);
             return;
           }
-          toast.success(`${customerName} moved to ${LEAD_STAGE_LABELS[next as keyof typeof LEAD_STAGE_LABELS]}.`);
+          toast.success(next === "converted" ? `${customerName} marked as sold and taken off the board.` : `${customerName} moved to ${LEAD_STAGE_LABELS[next as keyof typeof LEAD_STAGE_LABELS]}.`);
           router.refresh();
         })
       }

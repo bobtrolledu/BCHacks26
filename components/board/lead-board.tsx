@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { LeadStageSelect } from "@/components/admin/lead-stage-select";
 import { StatusBadge } from "@/components/shared/badges";
 import { apiRequest } from "@/lib/api/client";
-import { LEAD_STAGE_LABELS, LEAD_STAGES } from "@/lib/leads";
+import { BOARD_STAGES, LEAD_STAGE_LABELS } from "@/lib/leads";
 import { cn } from "@/lib/utils";
 import type { Enums } from "@/types/database";
 
@@ -167,7 +167,7 @@ export function LeadBoard({ initialLeads }: { initialLeads: BoardLead[] }) {
       }}
     >
       <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-3 md:mx-0 md:px-0">
-        {LEAD_STAGES.map((stage) => <Column key={stage} stage={stage} leads={leads.filter((lead) => lead.stage === stage)} />)}
+        {BOARD_STAGES.map((stage) => <Column key={stage} stage={stage} leads={leads.filter((lead) => lead.stage === stage)} />)}
       </div>
       <DragOverlay>
         {active && (

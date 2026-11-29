@@ -23,7 +23,7 @@ interface Spec {
   intent: IntentLevel;
   timeline?: string;
   /** How the thread ended, which sets status and the closing conversation. */
-  outcome: "dormant" | "waiting" | "hot" | "re_engaged";
+  outcome: "dormant" | "waiting" | "hot" | "returned" | "talks";
   scenario?: string;
 }
 
@@ -120,7 +120,12 @@ function buildThread(spec: Spec, index: number): SeedConversation[] {
       content: `Call summary: ${first} called to say they are ready to buy as soon as we find the right vehicle and asked us to move quickly.`,
       intent: "high",
     },
-    re_engaged: {
+    talks: {
+      daysAgo: Math.max(spec.daysAgo - 5, 1), type: "call", direction: "inbound",
+      content: `Call summary: ${first} came back after the test drive and is talking numbers. Wants a written offer this week.`,
+      intent: "high",
+    },
+    returned: {
       daysAgo: Math.max(spec.daysAgo - 30, 2), type: spec.channel, direction: "inbound",
       content: `Hi ${rep.split(" ")[0]}, just checking back in. Still looking, so let me know if anything new has arrived.`,
       intent: spec.intent,
@@ -134,18 +139,15 @@ const outcomeStatus: Record<Spec["outcome"], { status: Enums<"customer_status">;
   dormant: { status: "dormant", leadStatus: "dormant" },
   waiting: { status: "active", leadStatus: "interested" },
   hot: { status: "active", leadStatus: "follow_up_required" },
-  re_engaged: { status: "active", leadStatus: "re_engaged" },
+  returned: { status: "active", leadStatus: "interested" },
+  talks: { status: "active", leadStatus: "in_talks" },
 };
 
 const specs: Spec[] = [
-  // S7 demand gap: many customers want AWD sedans, but only a few are in stock.
+  // S7 demand gap: several customers want AWD sedans, but only a few are in stock.
   { name: ["Olivia", "Bennett"], assignedTo: "maya", daysAgo: 34, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["Mercedes-Benz", "C-Class"]], budget: 60000, useCase: "ski trips", intent: "medium", outcome: "waiting", scenario: "S7" },
-  { name: ["Liam", "Tremblay"], assignedTo: "daniel", daysAgo: 48, channel: "sms", drivetrain: "AWD", body: "sedan", budget: 55000, intent: "medium", outcome: "waiting", scenario: "S7" },
   { name: ["Hannah", "Sato"], assignedTo: "sofia", daysAgo: 72, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["Subaru", "Impreza"], ["Audi", "S4"]], budget: 50000, tradeIn: "2016 Mazda3", intent: "medium", outcome: "dormant", scenario: "S7, S11" },
-  { name: ["Ethan", "Wright"], assignedTo: "maya", daysAgo: 95, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["Audi", "RS 3"]], budget: 70000, intent: "low", outcome: "dormant", scenario: "S7, S11" },
   { name: ["Chloe", "Dubois"], assignedTo: "daniel", daysAgo: 27, channel: "sms", drivetrain: "AWD", body: "sedan", fuel: "hybrid", budget: 100000, useCase: "commuting in winter", intent: "high", timeline: "this month", outcome: "hot", scenario: "S7, S8" },
-  { name: ["Noah", "Petrov"], assignedTo: "sofia", daysAgo: 58, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["BMW", "M5"]], budget: 45000, strict: true, intent: "medium", outcome: "waiting", scenario: "S7" },
-  { name: ["Grace", "Morales"], assignedTo: "maya", daysAgo: 110, channel: "email", drivetrain: "AWD", body: "sedan", budget: 130000, vehicles: [["BMW", "M5"]], intent: "medium", outcome: "dormant", scenario: "S7, S11" },
   { name: ["Arjun", "Mehta"], assignedTo: "daniel", daysAgo: 19, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["Audi", "S4"], ["Mercedes-Benz", "C-Class"]], budget: 52000, intent: "medium", outcome: "waiting", scenario: "S7" },
 
   // S8 high intent, not contacted recently.
@@ -153,25 +155,9 @@ const specs: Spec[] = [
   { name: ["Diego", "Fernandez"], assignedTo: "maya", daysAgo: 24, channel: "sms", body: "coupe", vehicles: [["Dodge", "Challenger"]], budget: 40000, intent: "high", timeline: "in the next two weeks", outcome: "hot", scenario: "S8" },
   { name: ["Emma", "Lawson"], assignedTo: "daniel", daysAgo: 31, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["Mercedes-Benz", "C-Class"]], budget: 100000, tradeIn: "2018 Acura TLX", intent: "high", timeline: "before the end of the month", outcome: "hot", scenario: "S8" },
 
-  // S11 dormant for 60+ days.
-  { name: ["Victor", "Hughes"], assignedTo: "sofia", daysAgo: 88, channel: "email", body: "coupe", vehicles: [["Ford", "Mustang"]], budget: 170000, intent: "medium", outcome: "dormant", scenario: "S11" },
-  { name: ["Mei", "Lin"], assignedTo: "maya", daysAgo: 132, channel: "email", fuel: "electric", body: "sedan", vehicles: [["Porsche", "Taycan"]], budget: 120000, intent: "medium", outcome: "dormant", scenario: "S11" },
-  { name: ["Robert", "Gagnon"], assignedTo: "daniel", daysAgo: 76, channel: "sms", drivetrain: "4x4", body: "truck", vehicles: [["Ford", "F-350"]], budget: 160000, useCase: "towing a fifth wheel", intent: "medium", outcome: "dormant", scenario: "S11" },
-  { name: ["Isabelle", "Roy"], assignedTo: "sofia", daysAgo: 104, channel: "email", body: "convertible", vehicles: [["Lotus", "Elise"]], budget: 60000, intent: "low", outcome: "dormant", scenario: "S11" },
-  { name: ["Samuel", "Osei"], assignedTo: "maya", daysAgo: 67, channel: "email", body: "suv", vehicles: [["Land Rover", "Range Rover"]], budget: 55000, tradeIn: "2015 Honda Civic", intent: "medium", outcome: "dormant", scenario: "S11" },
-  { name: ["Julia", "Novak"], assignedTo: "daniel", daysAgo: 145, channel: "email", fuel: "electric", body: "suv", budget: 95000, useCase: "city driving", intent: "low", outcome: "dormant", scenario: "S11" },
-
   // General background.
-  { name: ["Thomas", "Reid"], assignedTo: "sofia", daysAgo: 12, channel: "email", body: "suv", drivetrain: "AWD", vehicles: [["Mercedes-Benz", "G-Class"]], budget: 270000, useCase: "the cabin road", intent: "medium", outcome: "waiting" },
-  { name: ["Amara", "Nwosu"], assignedTo: "maya", daysAgo: 44, channel: "sms", body: "coupe", budget: 35000, strict: true, useCase: "my first sports car", intent: "medium", outcome: "waiting" },
-  { name: ["Lucas", "Martin"], assignedTo: "daniel", daysAgo: 55, channel: "email", body: "truck", drivetrain: "4x4", vehicles: [["Ram", "1500"]], budget: 110000, intent: "medium", outcome: "re_engaged" },
-  { name: ["Sophie", "Bergeron"], assignedTo: "sofia", daysAgo: 62, channel: "email", body: "suv", vehicles: [["Cadillac", "Escalade"]], budget: 120000, useCase: "a family of six", intent: "medium", outcome: "re_engaged" },
-  { name: ["Kevin", "Zhang"], assignedTo: "maya", daysAgo: 17, channel: "email", drivetrain: "AWD", body: "coupe", vehicles: [["Porsche", "911"]], budget: 360000, intent: "medium", outcome: "waiting" },
-  { name: ["Rachel", "Cohen"], assignedTo: "daniel", daysAgo: 83, channel: "email", body: "sedan", vehicles: [["BMW", "M3"]], budget: 100000, intent: "medium", outcome: "dormant", scenario: "S11" },
-  { name: ["Omar", "Haddad"], assignedTo: "sofia", daysAgo: 36, channel: "sms", body: "coupe", vehicles: [["McLaren", "570S"]], budget: 170000, useCase: "track days", intent: "medium", outcome: "waiting" },
-  { name: ["Claire", "Anderson"], assignedTo: "maya", daysAgo: 51, channel: "email", body: "convertible", budget: 60000, useCase: "summer weekends", intent: "low", outcome: "waiting" },
-  { name: ["Peter", "Kowalski"], assignedTo: "daniel", daysAgo: 9, channel: "email", fuel: "electric", budget: 100000, intent: "medium", outcome: "waiting" },
-  { name: ["Fatima", "Al-Sayed"], assignedTo: "sofia", daysAgo: 22, channel: "email", body: "suv", budget: 60000, useCase: "a family of six", intent: "high", timeline: "within the month", outcome: "hot", scenario: "S8" },
+  { name: ["Thomas", "Reid"], assignedTo: "sofia", daysAgo: 12, channel: "email", body: "suv", drivetrain: "AWD", vehicles: [["Mercedes-Benz", "G-Class"]], budget: 270000, useCase: "the cabin road", intent: "medium", outcome: "talks" },
+  { name: ["Lucas", "Martin"], assignedTo: "daniel", daysAgo: 55, channel: "email", body: "truck", drivetrain: "4x4", vehicles: [["Ram", "1500"]], budget: 110000, intent: "medium", outcome: "returned" },
   { name: ["Henry", "Clarke"], assignedTo: "maya", daysAgo: 118, channel: "email", body: "coupe", vehicles: [["Porsche", "911"]], budget: 320000, intent: "low", outcome: "dormant", scenario: "S11" },
 ];
 

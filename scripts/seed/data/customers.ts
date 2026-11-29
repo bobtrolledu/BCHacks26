@@ -83,7 +83,7 @@ export const designedCustomers: SeedCustomer[] = [
     ],
   },
   {
-    key: "tunde", firstName: "Tunde", lastName: "Adeyemi", assignedTo: "sofia", status: "active", leadStatus: "interested",
+    key: "tunde", firstName: "Tunde", lastName: "Adeyemi", assignedTo: "sofia", status: "active", leadStatus: "in_talks",
     scenario: "S3 explicit exclusion: no SUVs, needs a truck",
     conversations: [
       {
