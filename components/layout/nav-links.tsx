@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { activeHref, navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** Staff navigation: one flat list. Manager-only pages are hidden from salespeople. */
-export function NavLinks({ isManager, onNavigate }: { isManager: boolean; onNavigate?: () => void }) {
+/** Staff navigation: one flat list. */
+export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const current = activeHref(usePathname());
 
   return (
     <nav aria-label="Main">
       <ul className="flex flex-col gap-1">
-        {navItems.filter((item) => isManager || !item.managerOnly).map(({ href, label, icon: Icon }) => (
+        {navItems.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link
               href={href}

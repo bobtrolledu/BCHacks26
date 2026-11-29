@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api/client";
 
-/** Saves a match as an opportunity assigned to the customer's salesperson. */
+/** Saves a match as an opportunity owned by the customer's manager. */
 export function CreateOpportunityButton({ customerId, vehicleId, onCreated }: {
   customerId: string; vehicleId: string; onCreated?: () => void;
 }) {
@@ -21,7 +21,7 @@ export function CreateOpportunityButton({ customerId, vehicleId, onCreated }: {
         toast.error(result.error);
         return;
       }
-      toast.success("Opportunity created and assigned to the customer's salesperson.");
+      toast.success("Opportunity created.");
       onCreated?.();
       router.refresh();
     });

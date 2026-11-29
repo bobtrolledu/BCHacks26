@@ -12,7 +12,6 @@ export const CUSTOMER_PAGE_SIZE = 15;
 export const customerFiltersSchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
   stage: z.enum(LEAD_STAGES).optional().catch(undefined),
-  assigned: z.uuid().optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1),
 });
 export type CustomerFilters = z.infer<typeof customerFiltersSchema>;
@@ -25,7 +24,6 @@ export interface CustomerListRow {
   phone: string | null;
   lead_status: Enums<"lead_status">;
   last_contacted_at: string | null;
-  users: { full_name: string } | null;
   customer_profiles: { summary: string | null } | null;
 }
 
@@ -38,7 +36,7 @@ function sanitizeSearch(value: string): string {
 export async function listCustomers(db: Db, filters: CustomerFilters): Promise<{ rows: CustomerListRow[]; total: number }> {
   let query = db
     .from("customers")
-    .select("id, first_name, last_name, email, phone, lead_status, last_contacted_at, users(full_name), customer_profiles(summary)", { count: "exact" });
+    .select("id, first_name, last_name, email, phone, lead_status, last_contacted_at, customer_profiles(summary)", { count: "exact" });
 
   const search = filters.q ? sanitizeSearch(filters.q) : "";
   if (search) {
@@ -46,7 +44,6 @@ export async function listCustomers(db: Db, filters: CustomerFilters): Promise<{
     query = query.or(`first_name.ilike.${pattern},last_name.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`);
   }
   if (filters.stage) query = query.eq("lead_status", filters.stage);
-  if (filters.assigned) query = query.eq("assigned_user_id", filters.assigned);
 
   const from = (filters.page - 1) * CUSTOMER_PAGE_SIZE;
   const { data, count, error } = await query
@@ -57,13 +54,6 @@ export async function listCustomers(db: Db, filters: CustomerFilters): Promise<{
   if (error) throw new Error(`Could not load customers: ${error.message}`);
 
   return { rows: data ?? [], total: count ?? 0 };
-}
-
-/** Salespeople for filter dropdowns and assignment. */
-export async function listSalespeople(db: Db): Promise<{ id: string; full_name: string }[]> {
-  const { data, error } = await db.from("users").select("id, full_name").order("full_name");
-  if (error) throw new Error(`Could not load users: ${error.message}`);
-  return data;
 }
 
 /** Everything the customer profile page shows, or null when the customer does not exist (or belongs to another dealership). */

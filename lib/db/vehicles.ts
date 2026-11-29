@@ -6,7 +6,7 @@ import type { Database, Tables } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
 
-export const VEHICLE_PAGE_SIZE = 15;
+export const VEHICLE_PAGE_SIZE = 12;
 /** Vehicles on the lot at least this long are flagged as aging. */
 export const AGING_DAYS = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;

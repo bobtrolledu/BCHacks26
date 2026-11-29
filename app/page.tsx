@@ -2,16 +2,16 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/session";
 
-async function RoleRedirect(): Promise<never> {
-  const user = await requireUser();
-  redirect(user.role === "manager" ? "/admin" : "/customers/matches");
+async function HomeRedirect(): Promise<never> {
+  await requireUser();
+  redirect("/admin/board");
 }
 
-/** Entry point: managers land on the day's overview, salespeople on their follow-ups. */
+/** Entry point: managers land on the lead board. The proxy normally redirects before this renders. */
 export default function Home() {
   return (
     <Suspense fallback={null}>
-      <RoleRedirect />
+      <HomeRedirect />
     </Suspense>
   );
 }

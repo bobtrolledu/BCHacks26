@@ -33,6 +33,62 @@ async function count(client: ReturnType<typeof createClient<Database>>, table: k
   return total ?? 0;
 }
 
+/**
+ * Manager-only staff: former salespeople cannot sign in or read anything, their
+ * records moved to the manager (one-manager dealership) or were listed for a
+ * manager to assign (two-manager dealership), and history kept its authors.
+ */
+async function ownershipChecks() {
+  const admin = createClient<Database>(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const demo = "00000000-0000-4000-8000-000000000001";
+  const northside = "00000000-0000-4000-8000-000000000002";
+
+  const former = createClient<Database>(url, anonKey, { auth: { persistSession: false } });
+  const refused = await former.auth.signInWithPassword({ email: "maya@deadstock.demo", password });
+  expect("a former salesperson cannot sign in", refused.error !== null, refused.error?.code ?? "signed in");
+
+  // A salesperson who still holds a session: RLS must show them nothing. Made here, removed at the end.
+  const email = `rls-check-${Date.now()}@deadstock.demo`;
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error) throw new Error(`create test salesperson: ${created.error.message}`);
+  try {
+    const inserted = await admin.from("users").insert({ id: created.data.user.id, dealership_id: demo, full_name: "RLS Check", email, role: "salesperson" });
+    if (inserted.error) throw new Error(`insert test salesperson: ${inserted.error.message}`);
+    const session = await signedIn(email);
+    expect("a salesperson session sees no customers, vehicles or users",
+      (await count(session, "customers")) === 0 && (await count(session, "vehicles")) === 0 && (await count(session, "users")) === 0);
+    const write = await session.from("customers").update({ first_name: "Hacked" }).eq("dealership_id", demo).select("id");
+    expect("a salesperson session cannot change customers", (write.data ?? []).length === 0);
+  } finally {
+    await admin.auth.admin.deleteUser(created.data.user.id);
+  }
+
+  const salespeople = await admin.from("users").select("id, dealership_id").eq("role", "salesperson");
+  const demoSales = (salespeople.data ?? []).filter((row) => row.dealership_id === demo).map((row) => row.id);
+  const owned = async (table: "customers" | "opportunities" | "tasks") => {
+    let query = admin.from(table).select("*", { count: "exact", head: true }).eq("dealership_id", demo).in("assigned_user_id", demoSales);
+    if (table === "tasks") query = query.eq("status", "open");
+    return (await query).count ?? -1;
+  };
+  expect("one-manager dealership: no customer, opportunity or open task is still owned by a salesperson",
+    (await owned("customers")) === 0 && (await owned("opportunities")) === 0 && (await owned("tasks")) === 0);
+  const unowned = await admin.from("customers").select("id, dealership_id").eq("dealership_id", demo).is("assigned_user_id", null);
+  expect("one-manager dealership: every seeded customer has an owner", (unowned.data ?? []).length === 0);
+
+  const authored = await admin.from("conversations").select("*", { count: "exact", head: true }).eq("dealership_id", demo).in("user_id", demoSales);
+  expect("conversation authors are unchanged", (authored.count ?? 0) > 0, `${authored.count} written by former salespeople`);
+
+  const needsOwner = await admin.from("customers").select("id, assigned_user_id, users(role)").eq("dealership_id", northside).eq("last_name", "Owner").single();
+  const review = await admin.from("ownership_reviews").select("id, reason").eq("record_id", needsOwner.data?.id ?? "").is("resolved_at", null);
+  expect("two-manager dealership: the former salesperson's customer is listed for a manager, not reassigned",
+    needsOwner.data?.users?.role === "salesperson" && review.data?.length === 1 && review.data[0].reason === "Several managers could own this");
+
+  const again = await Promise.all([demo, northside].map((id) => admin.rpc("reassign_salesperson_records", { target_dealership: id })));
+  const results = again.map((result) => result.data as Record<string, number>);
+  expect("running the reassignment again changes nothing",
+    results.every((result) => result.customers + result.opportunities + result.tasks + result.notifications + result.flagged === 0), JSON.stringify(results));
+}
+
 async function main() {
   const anon = createClient<Database>(url, anonKey, { auth: { persistSession: false } });
   const anonCustomers = await anon.from("customers").select("id");
@@ -89,14 +145,14 @@ async function main() {
   const update = await manager.from("conversations").update({ content: "tampered" }).eq("id", firstConversation.id);
   expect("conversations cannot be edited", update.error !== null, update.error?.message ?? "no error");
 
-  const salesperson = await signedIn("maya@deadstock.demo");
-  const automationWrite = await salesperson.from("automations").update({ is_enabled: false }).neq("name", "").select();
-  expect("salesperson cannot change automations", (automationWrite.data ?? []).length === 0);
   expect("automations exist (3)", (await count(manager, "automations")) === 3);
+
+  await ownershipChecks();
 
   const otherTenant = await signedIn("manager@northside.demo");
   const otherCustomers = await otherTenant.from("customers").select("last_name");
-  expect("the other dealership sees only its own customer", otherCustomers.data?.length === 1 && otherCustomers.data[0].last_name === "Tenant");
+  expect("the other dealership sees only its own customers",
+    otherCustomers.data?.length === 2 && otherCustomers.data.every((row) => ["Tenant", "Owner"].includes(row.last_name)));
   expect("the other dealership sees none of this dealership's conversations, vehicles or opportunities",
     (await count(otherTenant, "conversations")) === 1 && (await count(otherTenant, "vehicles")) === 1 && (await count(otherTenant, "opportunities")) === 0);
   const crossWrite = await otherTenant.from("customers").update({ first_name: "Hacked" }).eq("id", james.data.id).select("id");

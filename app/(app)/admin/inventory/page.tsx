@@ -8,12 +8,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CsvImportDialog } from "@/components/shared/csv-import-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
-import { TableSkeleton } from "@/components/shared/skeletons";
+import { CardGridSkeleton } from "@/components/shared/skeletons";
+import { VehiclePhoto } from "@/components/shared/vehicle-photo";
 import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import { AGING_DAYS, VEHICLE_PAGE_SIZE, listVehicles, vehicleFiltersSchema } from "@/lib/db/vehicles";
-import { daysSince, formatMoney, formatNumber } from "@/lib/format";
+import { daysSince, formatMoney } from "@/lib/format";
 import { computeMatches } from "@/lib/matching/run";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = { title: "Inventory" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-async function InventoryTable({ searchParams }: { searchParams: Promise<SearchParams> }) {
+async function InventoryCards({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const raw = await searchParams;
   const params = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
   const filters = vehicleFiltersSchema.parse(params);
@@ -37,48 +38,33 @@ async function InventoryTable({ searchParams }: { searchParams: Promise<SearchPa
 
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Vehicle</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead>Days on lot</TableHead>
-              <TableHead>Buyers</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {vehicles.rows.map((vehicle) => {
-              const days = daysSince(vehicle.acquired_at) ?? 0;
-              const label = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-              return (
-                <TableRow key={vehicle.id}>
-                  <TableCell className="max-w-xs whitespace-normal">
-                    <p className="font-medium">{label} <span className="font-normal text-muted-foreground">{vehicle.trim}</span></p>
-                    <p className="text-xs text-muted-foreground">
-                      {vehicle.body_type === "suv" ? "SUV" : vehicle.body_type.charAt(0).toUpperCase() + vehicle.body_type.slice(1)} · {vehicle.drivetrain} · {formatNumber(vehicle.mileage)} km
-                      {vehicle.stock_number ? ` · Stock ${vehicle.stock_number}` : ""}
-                    </p>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatMoney(vehicle.price)}</TableCell>
-                  <TableCell>
-                    <span className="tabular-nums">{days}</span>
-                    {vehicle.status === "available" && days >= AGING_DAYS && (
-                      <Badge variant="outline" className="ml-2 border-amber-400/30 bg-amber-400/10 text-amber-700 dark:text-amber-300">Aging</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {vehicle.status === "available"
-                      ? <PotentialBuyersSheet vehicleId={vehicle.id} vehicleLabel={label} count={buyerCounts.get(vehicle.id) ?? 0} />
-                      : <span className="text-muted-foreground">—</span>}
-                  </TableCell>
-                  <TableCell><VehicleStatusSelect vehicleId={vehicle.id} status={vehicle.status} /></TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {vehicles.rows.map((vehicle) => {
+          const days = daysSince(vehicle.acquired_at) ?? 0;
+          const label = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+          return (
+            <Card key={vehicle.id} className="overflow-hidden pt-0">
+              <VehiclePhoto imageUrl={vehicle.image_url} alt={`${label}${vehicle.trim ? ` ${vehicle.trim}` : ""}`}>
+                {vehicle.status === "available" && days >= AGING_DAYS && (
+                  <Badge variant="outline" className="absolute left-2 top-2 border-amber-400/30 bg-background/90 text-amber-700 dark:text-amber-300">Aging · {days} days</Badge>
+                )}
+              </VehiclePhoto>
+              <CardContent className="flex flex-col gap-2">
+                <div>
+                  <p className="font-medium leading-snug">{label}</p>
+                  <p className="truncate text-xs text-muted-foreground">{[vehicle.trim, vehicle.stock_number && `Stock ${vehicle.stock_number}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                <p className="font-heading text-xl font-medium tabular-nums text-primary">{formatMoney(vehicle.price)}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <VehicleStatusSelect vehicleId={vehicle.id} status={vehicle.status} />
+                  {vehicle.status === "available" && (
+                    <PotentialBuyersSheet vehicleId={vehicle.id} vehicleLabel={label} count={buyerCounts.get(vehicle.id) ?? 0} />
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
       <Pagination page={filters.page} pageSize={VEHICLE_PAGE_SIZE} total={vehicles.total} pathname="/admin/inventory" searchParams={params} />
     </>
@@ -90,7 +76,7 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
     <>
       <PageHeader
         title="Inventory"
-        description="What is on the lot, oldest first. Open “Buyers” on a vehicle to see which customers it suits."
+        description="What is on the lot, oldest first. Change a vehicle's availability, or open its buyers to see who it suits."
         actions={
           <div className="flex gap-2">
             <CsvImportDialog
@@ -112,8 +98,8 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
           ]} />
         </Suspense>
       </div>
-      <Suspense fallback={<TableSkeleton />}>
-        <InventoryTable searchParams={searchParams} />
+      <Suspense fallback={<CardGridSkeleton cards={8} />}>
+        <InventoryCards searchParams={searchParams} />
       </Suspense>
     </>
   );

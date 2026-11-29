@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /** Runs an automation immediately across the whole dealership. Managers only. */
 export async function POST(_request: Request, context: RouteContext<"/api/automations/[id]/run">) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const id = z.uuid().safeParse((await context.params).id);
   if (!id.success) return jsonError(400, "Invalid automation id.");

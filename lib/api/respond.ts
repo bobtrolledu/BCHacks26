@@ -15,13 +15,10 @@ export function jsonError(status: number, error: string, details?: string[]): Ne
 
 type Result<T> = { ok: true; value: T } | { ok: false; response: NextResponse<ApiError> };
 
-/** Resolves the signed-in user for a route handler, or a 401/403 response. */
-export async function requireApiUser(options: { managerOnly?: boolean } = {}): Promise<Result<CurrentUser>> {
+/** Resolves the signed-in manager for a route handler, or a 401 response. Managers are the only staff who sign in. */
+export async function requireApiUser(): Promise<Result<CurrentUser>> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, response: jsonError(401, "You need to sign in.") };
-  if (options.managerOnly && user.role !== "manager") {
-    return { ok: false, response: jsonError(403, "Only managers can do this.") };
-  }
   return { ok: true, value: user };
 }
 

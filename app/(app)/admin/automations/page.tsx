@@ -7,8 +7,7 @@ import { StatusBadge } from "@/components/shared/badges";
 import { EmptyState } from "@/components/shared/empty-state";
 import { CardGridSkeleton } from "@/components/shared/skeletons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDateTime, humanize } from "@/lib/format";
+import { formatRelative, humanize } from "@/lib/format";
 import { MATCH_THRESHOLDS } from "@/lib/matching/weights";
 import { createClient } from "@/lib/supabase/server";
 import type { Enums, Json } from "@/types/database";
@@ -19,7 +18,7 @@ const RULES: Record<Enums<"automation_template">, { trigger: string; condition: 
   new_inventory_match: {
     trigger: "A vehicle is added to inventory",
     condition: (config) => `A customer matches it with a score of ${config.minScore ?? MATCH_THRESHOLDS.strong} or higher`,
-    action: "Create an opportunity and notify the assigned salesperson",
+    action: "Create an opportunity and notify the customer's manager",
   },
   dormant_lead_recovery: {
     trigger: "Daily scheduled check",
@@ -29,7 +28,7 @@ const RULES: Record<Enums<"automation_template">, { trigger: string; condition: 
   high_intent_customer: {
     trigger: "A customer's profile is updated",
     condition: () => "Purchase intent is high",
-    action: "Notify the assigned salesperson and mark open opportunities as priority",
+    action: "Notify the customer's manager and mark open opportunities as priority",
   },
 };
 
@@ -95,32 +94,20 @@ async function AutomationsContent() {
         {runs.data.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No automations have run yet. Use “Run now” on any automation to try it.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Automation</TableHead>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Triggered by</TableHead>
-                  <TableHead>Result</TableHead>
-                  <TableHead className="text-right">Created</TableHead>
-                  <TableHead>Details</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {runs.data.map((run) => (
-                  <TableRow key={run.id}>
-                    <TableCell className="font-medium">{run.automations.name}</TableCell>
-                    <TableCell>{formatDateTime(run.started_at)}</TableCell>
-                    <TableCell>{run.trigger === "event" ? "Event" : run.trigger === "schedule" ? "Schedule" : "Manual run"}</TableCell>
-                    <TableCell><StatusBadge value={run.status} /></TableCell>
-                    <TableCell className="text-right tabular-nums">{run.items_created}</TableCell>
-                    <TableCell className="max-w-md whitespace-normal text-xs text-muted-foreground">{describeDetails(run.details)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ul className="divide-y rounded-lg border bg-card">
+            {runs.data.map((run) => (
+              <li key={run.id} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm">
+                    <span className="font-medium">{run.automations.name}</span>
+                    <span className="text-muted-foreground"> · {formatRelative(run.started_at)} · {run.trigger === "event" ? "triggered by an event" : run.trigger === "schedule" ? "scheduled" : "run by hand"}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">{run.items_created} created · {describeDetails(run.details)}</p>
+                </div>
+                <StatusBadge value={run.status} />
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </div>
@@ -133,7 +120,7 @@ export default function AutomationsPage() {
       <PageHeader title="Automations" description="Rules that find follow-ups for you. Turn each one on or off, run it now, and check what every run created." />
       <p className="mb-6 flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Automations only create internal opportunities, tasks and staff notifications. Nothing is ever sent to a customer automatically; a salesperson decides on every customer-facing message.
+        Automations only create internal opportunities, tasks and staff notifications. Nothing is ever sent to a customer automatically; you decide on every message to a customer.
       </p>
       <Suspense fallback={<CardGridSkeleton cards={3} />}>
         <AutomationsContent />

@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import { TableSkeleton } from "@/components/shared/skeletons";
-import { requireManager } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 
-/** Renders children only for managers; salespeople are redirected to their workspace. */
+/** Renders children only for a signed-in manager. */
 async function ManagerGate({ children }: { children: ReactNode }) {
-  await requireManager();
+  await requireUser();
   return children;
 }
 

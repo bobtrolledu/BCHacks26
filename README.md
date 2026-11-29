@@ -10,14 +10,14 @@ It reads past customer conversations, works out what each customer wanted, match
 
 The app has two sides, and each is kept deliberately small.
 
-**Staff app** (five pages for managers, two for salespeople)
+**Staff app** (managers are the only staff who sign in)
 
-- **Today** (managers): four counts of what needs action, each linking to the page where it is dealt with, plus the leads waiting longest and the best uncontacted matches.
-- **Follow-ups**: who to contact, about which vehicle, and why, best fit first. This is the salesperson's home page.
-- **Customers**: one list with what each customer wants, last contact and pipeline stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, changes of mind, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence for each result.
-- **Inventory** (managers): vehicles oldest first, with the customers who match each one; add vehicles one at a time or by CSV.
-- **Insights** (managers): three found automatically (customers matching aging stock, high-intent leads going quiet, demand the lot cannot meet), answers to the manager's own questions that can be saved to re-run, and two trend charts.
-- Three automations with a full run history, reached from the account menu.
+- **Board** (home page): every lead as a card in its pipeline stage. Drag a card to another column to move it; the change is saved at once and put back if saving fails. Keyboard users pick a card up with space and move it with the arrow keys, or use the stage dropdown on the card.
+- **Insights**: customer–vehicle matches from the matching engine as cards: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" or "Create opportunity" (repeat clicks never make a second one). Filter by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet. Ask a question in plain language and the cards narrow to its answer; save questions to re-run.
+- **Customers**: one list with what each customer wants, last contact and stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence.
+- **Inventory**: vehicle cards, oldest first: photo, year, make and model, price, availability (editable) and the customers each one suits. Add vehicles one at a time or by CSV.
+- **Alerts**: what a customer is waiting for. When a vehicle in stock fits, the customer's manager gets a notification, once per vehicle.
+- **Automations**: three rules with an on/off switch and a run history.
 
 **Customer side** (for car buyers)
 
@@ -36,7 +36,7 @@ A walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 
 ## Tech stack
 
-Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · shadcn/ui · Supabase (Postgres, pgvector, Auth, Row Level Security) · OpenAI · Zod · Recharts · Vitest
+Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · shadcn/ui · Supabase (Postgres, pgvector, Auth, Row Level Security) · OpenAI · Zod · dnd-kit · Vitest
 
 ## Setup
 
@@ -68,7 +68,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
    npm run seed
    ```
 
-   The seed creates four staff accounts, `manager@deadstock.demo` (manager) and `maya@`, `daniel@`, `sofia@deadstock.demo` (salespeople), and one customer portal account, `james@deadstock.demo`. They all use the password you set in `DEMO_USER_PASSWORD`.
+   Sign in with `manager@deadstock.demo` (manager) or `james@deadstock.demo` (customer portal). Both use the password you set in `DEMO_USER_PASSWORD`. The seed also creates three former salespeople (`maya@`, `daniel@`, `sofia@deadstock.demo`) so the demo history keeps its authors; their records are moved to the manager and their sign-in is disabled, exactly as `npm run retire:salespeople` does for a real dealership. A second demo dealership, Northside Motors, has two managers (`manager@northside.demo`, `nadia@northside.demo`), so its former salesperson's customer waits on the Board for a manager to assign it.
 
 5. Start the app and open http://localhost:3000:
 
@@ -97,6 +97,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run db:push` | Apply `supabase/migrations` to the linked project |
 | `npm run db:types` | Regenerate `types/database.ts` |
 | `npm run seed` | Reset and load the demo dataset |
+| `npm run retire:salespeople` | Move former salespeople's records to a manager (or list them for one to assign) and disable their sign-in. Add `-- --dry-run` to only report |
 | `npm run scrape:inventory` | Re-capture the real vehicle listing into `scripts/seed/data/inventory.json` (then run the seed) |
 | `npm run verify:db` | Check the seeded data and Row Level Security as signed-in users, including a second dealership |
 | `npm run smoke` | End-to-end checks over HTTP against a running dev server (changes data) |
@@ -163,9 +164,9 @@ A question is turned into criteria, then three things run together: database fil
 
 | Automation | Trigger | Action |
 |---|---|---|
-| New inventory match | A vehicle is added | Create opportunities for strong matches; notify the salesperson |
+| New inventory match | A vehicle is added | Create opportunities for strong matches and notify the customer's manager; notify about any customer alert the vehicle satisfies |
 | Dormant lead recovery | Daily schedule | Create a follow-up task for customers with no contact in 60+ days and no purchase |
-| High-intent customer | A profile is updated | Notify the salesperson; mark open opportunities as priority |
+| High-intent customer | A profile is updated | Notify the customer's manager; mark open opportunities as priority |
 
 Every run is logged, including skipped and failed ones. Every template is idempotent. **Nothing is ever sent to a customer automatically.**
 
@@ -183,22 +184,27 @@ Every run is logged, including skipped and failed ones. Every template is idempo
 - `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY` and `CRON_SECRET` are read only in modules marked `import "server-only"`.
 - Row Level Security is enabled on every table. A user sees only their own dealership's rows, and `npm run verify:db` proves it with a second dealership.
 - The service-role client is used only by the seed script, the scheduled job, and the customer portal's server code (`lib/portal`, sign-up). The scheduled job does each dealership's work as one of that dealership's managers, so RLS still applies. The portal code scopes every query to the signed-in customer.
-- Manager pages and their API routes are restricted to managers, on the server. Customers are redirected to the portal from every staff page and get a 401 from every staff API; staff get the same from the portal.
+- Only managers can use the staff app. RLS grants dealership access to managers only (`current_dealership_id()`), so a former salesperson who still holds a session sees nothing, even through the API; their sign-in is also disabled. Every staff page and API route requires a signed-in manager. Customers are redirected to the portal from every staff page and get a 401 from every staff API; staff get the same from the portal.
 - The shop's search endpoint is public. It returns listing facts only, validates and size-limits its input, and is rate limited per visitor (in memory, per server process).
 - Sign-up never links a new login to an existing customer record. An email already on file is refused, so nobody can claim another customer's history by typing their address.
 - All API input, CSV rows and AI output are validated with Zod.
 
 ## Testing
 
-- `npm test`: 80 unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios against the real inventory, search parsing, rank fusion, demand gaps, CSV parsing, the AI output schemas and the portal form.
-- `npm run verify:db`: 23 checks on seeded data and Row Level Security.
-- `npm run smoke`: about 140 end-to-end checks over HTTP, including every route, both staff roles, the customer portal (what a customer can see, do and cannot reach), search, live matching, insights compared against database counts, all three automations and the scheduled job, and the public shop page.
+- `npm test`: unit tests covering normalization, extraction validation, profile aggregation, the matching scenarios against the real inventory, search parsing, rank fusion, demand gaps, CSV parsing, the AI output schemas and the portal form.
+- `npm run verify:db`: 30 checks on seeded data, Row Level Security, manager-only access and the ownership move of former salespeople's records.
+- `npm run smoke`: about 170 end-to-end checks over HTTP, including every route, manager-only sign-in, the board (a stage change survives a reload), Insights cards and filters (repeat clicks create one opportunity), alerts, assigning records from former salespeople, the customer portal (what a customer can see, do and cannot reach), search, live matching, insights compared against database counts, all three automations and the scheduled job, and the public shop page.
 
 ## Deployment
 
 Deploy to Vercel and set the same environment variables as `.env.local`. `vercel.json` schedules the daily job; Vercel sends `CRON_SECRET` as a bearer token automatically.
 
 ## Known limitations
+
+- **Staff are managers only.** The `salesperson` role stays in the database so history keeps its authors, but nobody with that role can sign in or read data. There is no screen to invite more managers; add them in Supabase (a `users` row with role `manager`).
+- Records from former salespeople in a dealership with several managers wait on the Board until a manager assigns each one. Nothing is assigned automatically in that case.
+- Matching only considers vehicles marked available, so Insights has no "include pending" option.
+- The match list on Insights is computed in memory per request, like the rest of matching.
 
 - **The live AI paths have not been run end to end.** The OpenAI account had no credits during development. Extraction, AI-written summaries, embeddings and AI question parsing are implemented and their contracts are unit-tested, but `npm run process:all` and `npm run eval:extraction` have not completed against the real model. Everything else, including the rule-based fallbacks, is verified.
 - Matching is computed in memory per request, which suits one dealership. At much larger scale it should become a batch job per new vehicle or changed profile.
@@ -209,4 +215,3 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 - Days on the lot in the demo inventory are estimates, and vehicles have no equipment lists, so feature preferences are never credited in matching.
 - **Marketplace tables are unused.** The merged marketplace branch added `marketplace_listings`, `shopper_profiles` and a rate-limit table (migration 8, already applied). The shop now uses customer accounts, the `vehicles` table and the shared matching engine instead, so those tables and their functions are not read or written. Every available vehicle appears on the shop page; there is no per-vehicle publish switch.
 - Meaning-based (embedding) scoring on the shop page and in the portal has not run against the real model, for the same reason as the other AI paths.
-- The saved-alerts feature was removed; the `customer_alerts` table remains in the schema but nothing uses it.

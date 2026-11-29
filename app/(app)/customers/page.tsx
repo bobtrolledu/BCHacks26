@@ -11,7 +11,7 @@ import { TableSkeleton } from "@/components/shared/skeletons";
 import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CUSTOMER_PAGE_SIZE, customerFiltersSchema, listCustomers, listSalespeople } from "@/lib/db/customers";
+import { CUSTOMER_PAGE_SIZE, customerFiltersSchema, listCustomers } from "@/lib/db/customers";
 import { formatRelative } from "@/lib/format";
 import { LEAD_STAGES, LEAD_STAGE_LABELS } from "@/lib/leads";
 import { createClient } from "@/lib/supabase/server";
@@ -20,13 +20,11 @@ export const metadata: Metadata = { title: "Customers" };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-async function Filters() {
-  const salespeople = await listSalespeople(await createClient());
+function Filters() {
   return (
     <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       <SearchFilter placeholder="Search name, email or phone" />
       <SelectFilter param="stage" label="Stage" options={LEAD_STAGES.map((stage) => ({ value: stage, label: LEAD_STAGE_LABELS[stage] }))} />
-      <SelectFilter param="assigned" label="Salesperson" options={salespeople.map((user) => ({ value: user.id, label: user.full_name }))} />
     </div>
   );
 }
@@ -50,7 +48,6 @@ async function CustomerTable({ searchParams }: { searchParams: Promise<SearchPar
               <TableHead>Customer</TableHead>
               <TableHead>Looking for</TableHead>
               <TableHead>Last contact</TableHead>
-              <TableHead>Salesperson</TableHead>
               <TableHead>Stage</TableHead>
             </TableRow>
           </TableHeader>
@@ -67,7 +64,6 @@ async function CustomerTable({ searchParams }: { searchParams: Promise<SearchPar
                     <span className="line-clamp-2">{customer.customer_profiles?.summary ?? <span className="text-muted-foreground">Nothing stated yet</span>}</span>
                   </TableCell>
                   <TableCell>{formatRelative(customer.last_contacted_at)}</TableCell>
-                  <TableCell>{customer.users?.full_name ?? "Unassigned"}</TableCell>
                   <TableCell><LeadStageSelect customerId={customer.id} stage={customer.lead_status} customerName={name} /></TableCell>
                 </TableRow>
               );

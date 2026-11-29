@@ -60,12 +60,11 @@ function Overview({ customer }: { customer: CustomerDetail }) {
   return (
     <Card>
       <CardContent>
-        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Fact label="Contact">
-            {customer.email ?? "No email"}
+            <span className="break-all">{customer.email ?? "No email"}</span>
             <span className="block text-muted-foreground">{customer.phone ?? "No phone"}</span>
           </Fact>
-          <Fact label="Salesperson">{customer.users?.full_name ?? "Unassigned"}</Fact>
           <Fact label="Last contact">{formatRelative(customer.last_contacted_at)}</Fact>
           <Fact label="Ready to buy">
             <StatusBadge value={profile?.purchase_intent} />

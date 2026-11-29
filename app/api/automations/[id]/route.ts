@@ -16,7 +16,7 @@ const SETTING_BY_TEMPLATE = { new_inventory_match: "minScore", dormant_lead_reco
 
 /** Turns an automation on or off, or changes its threshold. Managers only. */
 export async function PATCH(request: Request, context: RouteContext<"/api/automations/[id]">) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const id = z.uuid().safeParse((await context.params).id);
   if (!id.success) return jsonError(400, "Invalid automation id.");

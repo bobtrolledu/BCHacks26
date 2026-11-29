@@ -11,6 +11,8 @@ const credentialsSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 
+const NO_ACCESS = "This account no longer has access. Ask your dealership manager.";
+
 export interface SignInState {
   error: string | null;
 }
@@ -24,8 +26,17 @@ export async function signIn(_previous: SignInState, formData: FormData): Promis
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: "Incorrect email or password." };
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
+  if (error) return { error: error.code === "user_banned" ? NO_ACCESS : "Incorrect email or password." };
+
+  // Staff must be managers. RLS returns no users row for anyone else.
+  if (data.user.app_metadata?.account_type !== CUSTOMER_ACCOUNT_TYPE) {
+    const { data: manager } = await supabase.from("users").select("id").eq("id", data.user.id).maybeSingle();
+    if (!manager) {
+      await supabase.auth.signOut();
+      return { error: NO_ACCESS };
+    }
+  }
 
   redirect("/");
 }
@@ -69,8 +80,11 @@ export async function signUpCustomer(_previous: SignInState, formData: FormData)
     return { error: created.error.code === "email_exists" ? "An account with this email already exists. Sign in instead." : "Could not create your account. Please try again." };
   }
 
+  // A dealership with a single manager gives the new lead straight to them; otherwise a manager picks it up.
+  const managers = await admin.from("users").select("id").eq("dealership_id", dealershipId).eq("role", "manager");
+  const owner = managers.data?.length === 1 ? managers.data[0].id : null;
   const inserted = await admin.from("customers").insert({
-    dealership_id: dealershipId, auth_user_id: created.data.user.id, first_name: firstName, last_name: lastName, email,
+    dealership_id: dealershipId, auth_user_id: created.data.user.id, first_name: firstName, last_name: lastName, email, assigned_user_id: owner,
   });
   if (inserted.error) {
     // Do not leave a login behind that has no customer record.

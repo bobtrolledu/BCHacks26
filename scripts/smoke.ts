@@ -55,7 +55,7 @@ async function send(path: string, method: string, cookie: string, body?: unknown
   return { status: response.status, json: (await response.json().catch(() => null)) as Record<string, unknown> | null };
 }
 
-/** Customer directory, profile and follow-ups, checked against the seeded scenarios. */
+/** Customer directory and profile, checked against the seeded scenarios. */
 async function customerIntelligenceChecks(cookie: string) {
   const list = await get("/customers", cookie);
   expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 38"));
@@ -78,9 +78,9 @@ async function customerIntelligenceChecks(cookie: string) {
   expect("unknown customer id gives a 404 page", (await get("/customers/00000000-0000-4000-8000-00000000dead", cookie)).body.includes("Page not found"));
   expect("malformed customer id gives a 404 page", (await get("/customers/not-a-uuid", cookie)).body.includes("Page not found"));
 
-  const matches = await get("/customers/matches", cookie);
-  expect("follow-ups page lists open opportunities", matches.body.includes("C-Class") && matches.body.includes("Showing 1–13 of 13"));
-  expect("follow-ups can be filtered by status", (await get("/customers/matches?status=contacted", cookie)).body.includes("Showing 1–1 of 1"));
+  expect("customer list has no salesperson column or filter", !list.body.includes("Salesperson"));
+  const followUps = await get("/customers/matches", cookie);
+  expect("old follow-ups address opens Insights with open opportunities", followUps.status === 307 && followUps.location.endsWith("/admin/insights?show=open"));
 
   const badConversation = await send("/api/conversations", "POST", cookie, { customerId: jamesId, type: "call", direction: "inbound", content: "" });
   expect("empty conversation is rejected", badConversation.status === 400);
@@ -126,12 +126,14 @@ async function searchChecks(cookie: string) {
 }
 
 /** Inventory, live matching and opportunity creation. */
-async function matchingChecks(manager: string, salesperson: string) {
+async function matchingChecks(manager: string) {
   type Match = { customer: { id: string; name: string }; vehicle: { id: string; label: string; bodyType: string }; result: { score: number; reasons: { excerpt: string | null }[] }; opportunity: { id: string } | null };
   const run = async (body: unknown) => ((await send("/api/matching/run", "POST", manager, body)).json as unknown as { matches: Match[] }).matches;
 
   const inventory = await get("/admin/inventory", manager);
-  expect("inventory lists vehicles with aging flags and buyer counts", inventory.body.includes("Aging") && /\d+ buyers?/.test(inventory.body));
+  expect("inventory shows vehicle cards with photos, aging flags, availability and buyers",
+    inventory.body.includes("/imagetag/") && inventory.body.includes("Aging ·") && inventory.body.includes('aria-label="Vehicle status"') && /\d+ buyers?/.test(inventory.body)
+      && !inventory.body.includes("<table"));
   expect("inventory aging filter works", (await get("/admin/inventory?age=aging", manager)).body.includes("Showing 1–"));
 
   const all = await run({});
@@ -162,7 +164,6 @@ async function matchingChecks(manager: string, salesperson: string) {
     stock_number: stock, year: 2024, make: "audi", model: "S4", trim: "Prestige", body_type: "Saloon", drivetrain: "quattro",
     fuel_type: "gasoline", mileage: 9000, price: 71000, features: "Adaptive Cruise Control; heated seats",
   };
-  expect("salesperson cannot add inventory", (await send("/api/vehicles", "POST", salesperson, vehicle)).status === 403);
   expect("vehicle with an unknown drivetrain is rejected", (await send("/api/vehicles", "POST", manager, { ...vehicle, drivetrain: "hover" })).status === 400);
   const created = await send("/api/vehicles", "POST", manager, vehicle);
   expect("manager can add a vehicle", created.status === 201);
@@ -191,29 +192,63 @@ async function matchingChecks(manager: string, salesperson: string) {
 }
 
 /** Dashboard KPIs against direct database counts, plus insight questions and saved insights. */
-async function adminChecks(manager: string, salesperson: string) {
+async function adminChecks(manager: string) {
   const { createClient } = await import("@supabase/supabase-js");
   const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const demo = "00000000-0000-4000-8000-000000000001";
-  const head = { count: "exact" as const, head: true };
-  const agingBefore = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString();
-  const [dormant, uncontacted, aging] = await Promise.all([
-    admin.from("customers").select("*", head).eq("dealership_id", demo).eq("lead_status", "dormant"),
-    admin.from("opportunities").select("*", head).eq("dealership_id", demo).eq("status", "new"),
-    admin.from("vehicles").select("*", head).eq("dealership_id", demo).eq("status", "available").lte("acquired_at", agingBefore),
-  ]);
-  const dashboard = (await get("/admin", manager)).body.replace(/<[^>]+>/g, "|");
-  const kpi = (label: string) => Number(dashboard.match(new RegExp(`${label}\\|+(\\d+)`))?.[1]);
-  expect("dashboard: dormant customers matches the database", kpi("Dormant customers") === dormant.count, `${kpi("Dormant customers")} vs ${dormant.count}`);
-  expect("dashboard: uncontacted opportunities matches the database", kpi("Uncontacted opportunities") === uncontacted.count, `${kpi("Uncontacted opportunities")} vs ${uncontacted.count}`);
-  expect("dashboard shows both action lists", dashboard.includes("Leads requiring attention") && dashboard.includes("Best opportunities to contact"));
-  expect("dashboard: aging vehicles matches the database", kpi("Aging vehicles") === aging.count, `${kpi("Aging vehicles")} vs ${aging.count}`);
+  const column = (body: string, stage: string) => {
+    const start = body.indexOf(`aria-label="${stage}"`);
+    return start < 0 ? "" : body.slice(start, body.indexOf("<section", start + 1) === -1 ? undefined : body.indexOf("<section", start + 1));
+  };
 
-  const insightsPage = await get("/admin/insights", manager);
-  expect("insights page: demand gap is computed for AWD sedans", /\d+ customers are looking for AWD\/4WD sedans, but only \d+ (is|are) in stock/.test(insightsPage.body));
-  expect("insights page: aging-inventory insight names real customers", insightsPage.body.includes("Customers matching aging inventory") && insightsPage.body.includes("Thomas Reid"));
-  expect("insights page shows the two trend charts",
-    insightsPage.body.includes("What customers want against what is in stock") && insightsPage.body.includes("How long stock has been on the lot"));
+  // Board: stages, cards and a stage change that survives a reload.
+  const board = await get("/admin/board", manager);
+  expect("board shows all seven stages", ["New", "Interested", "Follow-up Required", "Dormant", "Re-engaged", "Converted", "Lost"].every((stage) => board.body.includes(`aria-label="${stage}"`)));
+  expect("board shows lead cards with interest, match and next step", board.body.includes("James Miller") && board.body.includes("Match:") && board.body.includes("Next:"));
+  expect("board has no ownership notice in a one-manager dealership", !board.body.includes("need an owner") && !board.body.includes("needs an owner"));
+  const before = await admin.from("customers").select("id, lead_status, email, assigned_user_id, customer_profiles(summary)").eq("dealership_id", demo).eq("last_name", "Carter").single();
+  expect("Ben Carter starts in New", before.data?.lead_status === "new" && column(board.body, "New").includes("Ben Carter"));
+  const moved = await send(`/api/customers/${before.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "interested" });
+  const after = await admin.from("customers").select("lead_status, email, assigned_user_id, customer_profiles(summary)").eq("id", before.data!.id).single();
+  expect("moving a lead saves the new stage", moved.status === 200 && after.data?.lead_status === "interested");
+  expect("moving a lead keeps its other information",
+    after.data?.email === before.data?.email && after.data?.assigned_user_id === before.data?.assigned_user_id
+      && after.data?.customer_profiles?.summary === before.data?.customer_profiles?.summary);
+  const reloaded = await get("/admin/board", manager);
+  expect("after a reload the lead is in its new column", column(reloaded.body, "Interested").includes("Ben Carter") && !column(reloaded.body, "New").includes("Ben Carter"));
+  expect("a failed move is rejected and changes nothing",
+    (await send(`/api/customers/${before.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "maybe" })).status === 400
+      && (await admin.from("customers").select("lead_status").eq("id", before.data!.id).single()).data?.lead_status === "interested");
+  expect("board search narrows the cards", (await get("/admin/board?q=priya", manager)).body.includes("Priya Shah") && !(await get("/admin/board?q=priya", manager)).body.includes("James Miller"));
+
+  // Insights: cards with one action each, and the filters.
+  const cards = await get("/admin/insights", manager);
+  const total = (body: string) => Number(body.replace(/<!-- -->/g, "").match(/(\d+) match(?:es)?, best fit first/)?.[1] ?? -1);
+  expect("insights shows match cards with photo, price, explanation and an action",
+    cards.body.includes("/imagetag/") && cards.body.includes("Create opportunity") && cards.body.includes("Open opportunity") && cards.body.includes("Details")
+      && /\$[\d,]+/.test(cards.body) && !cards.body.includes("<table"));
+  expect("insights has no charts", !cards.body.includes("recharts") && !cards.body.includes("How long stock has been on the lot"));
+  const all = total(cards.body);
+  const open = total((await get("/admin/insights?show=open", manager)).body);
+  const fresh = total((await get("/admin/insights?show=new", manager)).body);
+  expect("open and not-yet-acted-on filters split the matches", all > 0 && open > 0 && fresh > 0 && open + fresh <= all, `${all} = ${open} open + ${fresh} new + closed`);
+  expect("strong-only shows fewer matches", total((await get("/admin/insights?relevance=strong", manager)).body) < all);
+  const james = (await get("/admin/insights?customer=miller", manager)).body;
+  expect("customer search finds only that customer", james.includes("James Miller") && !james.includes("Priya Shah"));
+  const porsches = (await get("/admin/insights?vehicle=porsche", manager)).body;
+  expect("vehicle search finds only those vehicles", porsches.includes("Porsche") && !porsches.includes("Mercedes-Benz C-Class"));
+  expect("within-budget filter hides over-budget pairs", total((await get("/admin/insights?budget=within", manager)).body) <= all);
+  expect("aging focus works", total((await get("/admin/insights?focus=aging", manager)).body) >= 0);
+
+  // Creating from a card: repeated clicks land on one opportunity.
+  const pair = await admin.from("vehicles").select("id").eq("dealership_id", demo).eq("stock_number", "AU-2414").single();
+  const jamesId = (await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Miller").single()).data!.id;
+  await admin.from("opportunities").delete().eq("customer_id", jamesId).eq("vehicle_id", pair.data!.id);
+  const clicks = await Promise.all([1, 2, 3].map(() => send("/api/opportunities", "POST", manager, { customerId: jamesId, vehicleId: pair.data!.id })));
+  const rows = await admin.from("opportunities").select("id").eq("customer_id", jamesId).eq("vehicle_id", pair.data!.id);
+  expect("three quick clicks create exactly one opportunity",
+    clicks.every((click) => click.status === 200 || click.status === 201) && rows.data?.length === 1
+      && new Set(clicks.map((click) => click.json?.id)).size === 1, clicks.map((click) => click.status).join(","));
 
   type Insight = { result: { count: number; summary: string; suggestedAction: string; customers: { name: string; bestMatch: { label: string } | null }[]; vehicles: { label: string }[]; evidence: { quote: string }[] } };
   const ask = async (query: string) => (await send("/api/insights/query", "POST", manager, { query })).json as unknown as Insight;
@@ -233,13 +268,57 @@ async function adminChecks(manager: string, salesperson: string) {
   const demand = await ask("Find vehicles with the highest potential customer demand");
   expect("insight: highest-demand question ranks vehicles", demand.result.vehicles.length >= 3 && /\d+ matching customers?/.test(JSON.stringify(demand.result.vehicles[0])));
 
-  expect("salesperson cannot use manager insights", (await send("/api/insights/query", "POST", salesperson, { query: "AWD SUVs" })).status === 403);
   const saved = await send("/api/insights", "POST", manager, { query: "Find customers interested in Porsche 911s", frequency: "weekly" });
   expect("insight can be saved as recurring", saved.status === 201);
-  expect("saved insight is listed", (await get("/admin/insights", manager)).body.includes("Find customers interested in Porsche 911s"));
+  expect("saved question is listed", (await get("/admin/insights", manager)).body.includes("Saved questions (1)"));
   expect("saved insight can be re-run", Number((await send(`/api/insights/${saved.json?.id}/run`, "POST", manager)).json?.count) >= 2);
   expect("saved insight schedule can change", (await send(`/api/insights/${saved.json?.id}`, "PATCH", manager, { frequency: "daily" })).status === 200);
   expect("saved insight can be deleted", (await send(`/api/insights/${saved.json?.id}`, "DELETE", manager)).status === 200);
+}
+
+/** Alerts: a standing request that notifies the manager when a vehicle that fits is in stock. */
+async function alertChecks(manager: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const demo = "00000000-0000-4000-8000-000000000001";
+  const priya = (await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Shah").single()).data!;
+  const automationId = (await admin.from("automations").select("id").eq("dealership_id", demo).eq("template", "new_inventory_match").single()).data!.id;
+
+  expect("alert with nothing to watch for is rejected", (await send("/api/alerts", "POST", manager, { customerId: priya.id })).status === 400);
+  const created = await send("/api/alerts", "POST", manager, { customerId: priya.id, makes: ["porsche"], models: ["Boxster"], budgetMax: 60000 });
+  expect("alert can be created", created.status === 201);
+  const page = await get("/customers/alerts", manager);
+  expect("alerts page lists it", page.body.includes("Priya Shah") && page.body.includes("Up to $60,000") && !page.body.includes("<table"));
+
+  const first = (await send(`/api/automations/${automationId}/run`, "POST", manager)).json as { details?: { alertNotifications?: number } } | null;
+  const notices = await admin.from("notifications").select("title").eq("dealership_id", demo).eq("type", "alert_match");
+  expect("a vehicle in stock that fits the alert notifies the manager",
+    (first?.details?.alertNotifications ?? 0) >= 1 && !!notices.data?.some((row) => row.title.includes("Boxster")), JSON.stringify(first?.details));
+  const second = (await send(`/api/automations/${automationId}/run`, "POST", manager)).json as { details?: { alertNotifications?: number } } | null;
+  expect("the same alert and vehicle notify only once", second?.details?.alertNotifications === 0);
+  expect("alert can be paused", (await send(`/api/alerts/${created.json?.id}`, "PATCH", manager, { isActive: false })).status === 200);
+  expect("alert can be deleted", (await send(`/api/alerts/${created.json?.id}`, "DELETE", manager)).status === 200);
+}
+
+/** Records from a former salesperson in a two-manager dealership: listed on the board until a manager assigns them. */
+async function ownershipReviewChecks(otherDealershipManager: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const northside = await sessionCookie("manager@northside.demo");
+  const review = (await admin.from("ownership_reviews").select("id, record_id").eq("dealership_id", "00000000-0000-4000-8000-000000000002").is("resolved_at", null).single()).data!;
+  const nadia = (await admin.from("users").select("id").eq("email", "nadia@northside.demo").single()).data!;
+  const grace = (await admin.from("users").select("id").eq("email", "manager@deadstock.demo").single()).data!;
+
+  expect("the two-manager dealership's board asks for an owner", (await get("/admin/board", northside)).body.includes("1 record from a former salesperson needs an owner."));
+  expect("another dealership cannot see or assign the review",
+    (await send(`/api/ownership-reviews/${review.id}`, "PATCH", otherDealershipManager, { ownerId: grace.id })).status === 404);
+  expect("only a manager of the same dealership can be chosen",
+    (await send(`/api/ownership-reviews/${review.id}`, "PATCH", northside, { ownerId: grace.id })).status === 400);
+  expect("a manager assigns the owner", (await send(`/api/ownership-reviews/${review.id}`, "PATCH", northside, { ownerId: nadia.id })).status === 200);
+  const customer = await admin.from("customers").select("assigned_user_id").eq("id", review.record_id).single();
+  expect("the record now belongs to the chosen manager", customer.data?.assigned_user_id === nadia.id);
+  expect("assigning twice is refused", (await send(`/api/ownership-reviews/${review.id}`, "PATCH", northside, { ownerId: nadia.id })).status === 409);
+  expect("the notice is gone once everything has an owner", !(await get("/admin/board", northside)).body.includes("needs an owner"));
 }
 
 /** The public shop page: anyone can get recommendations from the live inventory; saving needs an account. */
@@ -334,7 +413,7 @@ async function portalChecks(manager: string) {
 }
 
 /** Lead stages and the three automations: they run, log, stay idempotent and respect the on/off switch. */
-async function automationChecks(manager: string, salesperson: string) {
+async function automationChecks(manager: string) {
   const { createClient } = await import("@supabase/supabase-js");
   const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const demo = "00000000-0000-4000-8000-000000000001";
@@ -342,7 +421,7 @@ async function automationChecks(manager: string, salesperson: string) {
   const runNow = async (id: string) => (await send(`/api/automations/${id}/run`, "POST", manager)).json as unknown as Outcome;
 
   const ben = await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Carter").single();
-  expect("salesperson can move a lead to Converted", (await send(`/api/customers/${ben.data!.id}/lead-status`, "PATCH", salesperson, { leadStatus: "converted" })).status === 200);
+  expect("manager can move a lead to Converted", (await send(`/api/customers/${ben.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "converted" })).status === 200);
   const converted = await admin.from("customers").select("status, purchased_at").eq("id", ben.data!.id).single();
   expect("a converted lead becomes a purchased customer", converted.data?.status === "purchased" && converted.data.purchased_at !== null);
   expect("invalid lead stage is rejected", (await send(`/api/customers/${ben.data!.id}/lead-status`, "PATCH", manager, { leadStatus: "maybe" })).status === 400);
@@ -351,7 +430,6 @@ async function automationChecks(manager: string, salesperson: string) {
   const idOf = (template: string) => automations.data!.find((row) => row.template === template)!.id;
   expect("automations page lists the three templates",
     (await get("/admin/automations", manager)).body.includes("Nothing is ever sent to a customer automatically"));
-  expect("salesperson cannot change automations", (await send(`/api/automations/${idOf("dormant_lead_recovery")}`, "PATCH", salesperson, { isEnabled: false })).status === 403);
 
   const dormantFirst = await runNow(idOf("dormant_lead_recovery"));
   expect("dormant lead recovery creates follow-up tasks", dormantFirst.status === "success" && dormantFirst.itemsCreated >= 6, `${dormantFirst.itemsCreated} tasks`);
@@ -360,7 +438,7 @@ async function automationChecks(manager: string, salesperson: string) {
   const james = await admin.from("customers").select("id, tasks(id, status, title)").eq("dealership_id", demo).eq("last_name", "Miller").single();
   expect("James Miller has exactly one open follow-up task", james.data?.tasks.filter((task) => task.status === "open").length === 1);
   expect("follow-up task appears on the customer profile", (await get(`/customers/${james.data!.id}`, manager)).body.includes("Follow up with James Miller"));
-  expect("task can be marked done", (await send(`/api/tasks/${james.data!.tasks[0].id}`, "PATCH", salesperson, { status: "done" })).status === 200);
+  expect("task can be marked done", (await send(`/api/tasks/${james.data!.tasks[0].id}`, "PATCH", manager, { status: "done" })).status === 200);
   expect("a completed task is not recreated in the same month", (await runNow(idOf("dormant_lead_recovery"))).itemsCreated === 0);
 
   const matchFirst = await runNow(idOf("new_inventory_match"));
@@ -375,7 +453,7 @@ async function automationChecks(manager: string, salesperson: string) {
   const notifications = await admin.from("notifications").select("type").eq("dealership_id", demo);
   const types = new Set(notifications.data!.map((row) => row.type));
   expect("staff notifications were created for all three automations", ["new_match", "dormant_leads", "high_intent"].every((type) => types.has(type)));
-  expect("salesperson sees notifications in the bell", /Notifications, [1-9]\d* unread/.test((await get("/customers", salesperson)).body));
+  expect("the manager sees notifications in the bell", /Notifications, [1-9]\d* unread/.test((await get("/customers", manager)).body));
 
   expect("automation can be turned off", (await send(`/api/automations/${idOf("high_intent_customer")}`, "PATCH", manager, { isEnabled: false })).status === 200);
   expect("a turned-off automation is skipped, not run", (await runNow(idOf("high_intent_customer"))).status === "skipped");
@@ -400,7 +478,7 @@ async function automationChecks(manager: string, salesperson: string) {
     !!autoOpportunity.data?.some((row) => row.source === "automation" && row.customers.last_name === "Miller"));
 
   const history = await get("/admin/automations", manager);
-  expect("run history logs manual, skipped and event runs", history.body.includes("Manual run") && history.body.includes("Skipped") && history.body.includes("Event"));
+  expect("run history logs manual, skipped and event runs", history.body.includes("run by hand") && history.body.includes("Skipped") && history.body.includes("triggered by an event") && !history.body.includes("<table"));
 
   expect("cron route rejects requests without the secret", (await fetch(`${BASE_URL}/api/cron/automations`)).status === 401);
   expect("cron route rejects a wrong secret", (await fetch(`${BASE_URL}/api/cron/automations`, { headers: { authorization: "Bearer wrong" } })).status === 401);
@@ -412,46 +490,49 @@ async function automationChecks(manager: string, salesperson: string) {
   expect("scheduled work never crosses dealerships", (leaked.data ?? []).every((row) => row.customers.dealership_id !== demo));
 }
 
-const CUSTOMER_ROUTES = ["/customers", "/customers/search", "/customers/matches"];
-const ADMIN_ROUTES = ["/admin", "/admin/insights", "/admin/inventory", "/admin/automations"];
+const STAFF_ROUTES = ["/admin/board", "/admin/insights", "/customers", "/customers/search", "/customers/alerts", "/admin/inventory", "/admin/automations"];
 
 async function main() {
   const signedOut = await get("/customers");
   expect("signed-out visitor is redirected to /login", signedOut.status === 307 && signedOut.location.endsWith("/login"));
-  expect("login page renders", (await get("/login")).body.includes("Sign in as dealership staff or as a customer"));
+  expect("login page renders", (await get("/login")).body.includes("Sign in as a dealership manager or as a customer"));
 
   const manager = await sessionCookie("manager@deadstock.demo");
-  const salesperson = await sessionCookie("maya@deadstock.demo");
-
-  for (const path of [...CUSTOMER_ROUTES, ...ADMIN_ROUTES]) {
+  for (const path of STAFF_ROUTES) {
     const page = await get(path, manager);
     const crashed = page.body.includes("Something went wrong") || page.body.includes("Application error");
     expect(`manager: ${path} renders`, page.status === 200 && !crashed, `status ${page.status}`);
   }
 
-  for (const path of CUSTOMER_ROUTES) {
-    expect(`salesperson: ${path} renders`, (await get(path, salesperson)).status === 200);
-  }
-  const blocked = await get("/admin", salesperson);
-  expect("salesperson is redirected away from /admin",
-    blocked.status === 307 && blocked.location.endsWith("/customers/matches"), `status ${blocked.status}`);
-  expect("salesperson nav hides manager pages", !(await get("/customers", salesperson)).body.includes('href="/admin/inventory"'));
-  expect("manager nav shows manager pages", (await get("/customers", manager)).body.includes('href="/admin/inventory"'));
-  const salespersonHome = await get("/", salesperson);
-  expect("salesperson home redirects to follow-ups", salespersonHome.status === 307 && salespersonHome.location.endsWith("/customers/matches"));
-
   const home = await get("/", manager);
-  expect("manager home redirects to /admin", home.status === 307 && home.location.endsWith("/admin"), `status ${home.status}`);
+  expect("manager home opens the board", home.status === 307 && home.location.endsWith("/admin/board"), `status ${home.status}`);
+  const oldHome = await get("/admin", manager);
+  expect("the old Today page opens the board", oldHome.status === 307 && oldHome.location.endsWith("/admin/board"));
   expect("signed-in user is redirected away from /login", (await get("/login", manager)).status === 307);
+
+  const nav = (await get("/customers", manager)).body;
+  const order = ["/admin/board", "/admin/insights", "/customers", "/admin/inventory", "/customers/alerts", "/admin/automations"].map((href) => nav.indexOf(`href="${href}"`));
+  expect("sidebar order is Board, Insights, Customers, Inventory, Alerts, Automations", order.every((index, position) => index > -1 && (position === 0 || index > order[position - 1])), order.join(","));
+  expect("no salesperson wording or Today page in the staff app", !nav.includes("Salesperson") && !nav.includes(">Today<"));
+
+  let formerRefused = false;
+  try {
+    await sessionCookie("maya@deadstock.demo");
+  } catch {
+    formerRefused = true;
+  }
+  expect("a former salesperson cannot sign in", formerRefused);
 
   const unauthApi = await fetch(`${BASE_URL}/api/notifications`, { method: "PATCH" });
   expect("API rejects signed-out requests with 401", unauthApi.status === 401);
 
   await customerIntelligenceChecks(manager);
   await searchChecks(manager);
-  await matchingChecks(manager, salesperson);
-  await adminChecks(manager, salesperson);
-  await automationChecks(manager, salesperson);
+  await matchingChecks(manager);
+  await adminChecks(manager);
+  await automationChecks(manager);
+  await alertChecks(manager);
+  await ownershipReviewChecks(manager);
   await portalChecks(manager);
   await shopChecks(manager);
 

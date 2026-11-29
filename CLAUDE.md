@@ -3,8 +3,8 @@
 Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. It finds forgotten customer conversations, works out what each customer wanted, matches them to current inventory, and turns each match into a follow-up opportunity backed by evidence.
 
 - **Full plan:** [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). It contains the architecture decisions D1–D18, the schema, the seed scenarios S1–S11 and phases 0–8. Read the section for the current phase before starting work.
-- **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, Recharts. Don't add frameworks without a written reason.
-- **Two sides:** the staff app (`/customers/*` for everyone, `/admin/*` for managers; five nav items in total) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
+- **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, dnd-kit (board drag-and-drop). Don't add frameworks without a written reason.
+- **Two sides:** the staff app, for managers only (sidebar: Board, Insights, Customers, Inventory, Alerts, Automations; Board and Insights must stay first) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
 
 ## Next.js 16 notes
 
@@ -17,7 +17,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 ## Where things are
 
-- Build status and the decisions made during the build (D19–D30) are at the top of the implementation plan.
+- Build status and the decisions made during the build (D19–D36) are at the top of the implementation plan.
 - The demo inventory is real data in `scripts/seed/data/inventory.json`; vehicle keys in seed data and tests are stock numbers in lowercase.
 - The demo walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 - `npm run smoke` changes data. Use `npm run test:e2e`, which reseeds before and after.

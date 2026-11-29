@@ -22,7 +22,7 @@ export default function PortalPreferencesPage() {
     <>
       <PageHeader
         title="What I want"
-        description="Answer what you know and skip the rest. We use this to show you vehicles that fit, and your salesperson sees it too."
+        description="Answer what you know and skip the rest. We use this to show you vehicles that fit, and the dealership sees it too."
       />
       <Suspense fallback={<TableSkeleton rows={4} />}>
         <Form />

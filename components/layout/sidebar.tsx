@@ -9,7 +9,7 @@ async function SidebarNav() {
   if (!user) return null;
   return (
     <>
-      <NavLinks isManager={user.role === "manager"} />
+      <NavLinks />
       <p className="mt-auto px-3 text-xs text-muted-foreground">{user.dealershipName}</p>
     </>
   );

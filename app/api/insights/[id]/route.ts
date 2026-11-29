@@ -7,7 +7,7 @@ const bodySchema = z.object({ frequency: z.enum(["none", "daily", "weekly"]) });
 
 /** Changes how often a saved insight re-runs. */
 export async function PATCH(request: Request, context: RouteContext<"/api/insights/[id]">) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const id = z.uuid().safeParse((await context.params).id);
   if (!id.success) return jsonError(400, "Invalid insight id.");
@@ -22,7 +22,7 @@ export async function PATCH(request: Request, context: RouteContext<"/api/insigh
 }
 
 export async function DELETE(_request: Request, context: RouteContext<"/api/insights/[id]">) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const id = z.uuid().safeParse((await context.params).id);
   if (!id.success) return jsonError(400, "Invalid insight id.");

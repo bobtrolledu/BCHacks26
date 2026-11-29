@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { LogOut, Zap } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,8 +12,8 @@ function initials(name: string): string {
   return name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
 }
 
-/** Account menu. Managers also reach the automation settings from here. */
-export function UserMenu({ fullName, email, roleLabel, isManager }: { fullName: string; email: string; roleLabel: string; isManager: boolean }) {
+/** Account menu: who is signed in, and sign out. */
+export function UserMenu({ fullName, email, roleLabel }: { fullName: string; email: string; roleLabel: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,14 +31,6 @@ export function UserMenu({ fullName, email, roleLabel, isManager }: { fullName: 
           <p className="mt-1 text-xs font-normal text-muted-foreground">{roleLabel}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {isManager && (
-          <DropdownMenuItem asChild>
-            <Link href="/admin/automations">
-              <Zap className="size-4" aria-hidden />
-              Automations
-            </Link>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem onSelect={() => void signOut()}>
           <LogOut className="size-4" aria-hidden />
           Sign out

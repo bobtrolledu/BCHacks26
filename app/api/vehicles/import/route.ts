@@ -17,7 +17,7 @@ const bodySchema = z.object({ csv: z.string().min(1, "The file is empty.").max(2
  * Valid rows are imported even when others fail. Managers only.
  */
 export async function POST(request: Request) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const body = await parseBody(request, bodySchema);
   if (!body.ok) return body.response;

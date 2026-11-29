@@ -7,7 +7,7 @@ import { vehicleInputSchema } from "@/lib/validation/schemas";
 
 /** Adds one vehicle to inventory with standardized attributes. Managers only. */
 export async function POST(request: Request) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const body = await parseBody(request, vehicleInputSchema);
   if (!body.ok) return body.response;

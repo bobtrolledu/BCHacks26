@@ -186,7 +186,7 @@ export async function requestContact(customer: PortalCustomer, vehicleId: string
   });
   if (message.error) throw new Error(`Could not record your request: ${message.error.message}`);
 
-  // Tell the customer's salesperson, or every manager when nobody is assigned yet.
+  // Tell the customer's owner, or every manager when nobody owns the customer yet.
   let recipients = customer.assignedUserId ? [customer.assignedUserId] : [];
   if (recipients.length === 0) {
     const managers = await db.from("users").select("id").eq("dealership_id", customer.dealershipId).eq("role", "manager");

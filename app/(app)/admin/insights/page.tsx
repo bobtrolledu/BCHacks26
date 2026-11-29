@@ -1,141 +1,122 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { BarChart, CHART_PRIMARY, CHART_SECONDARY } from "@/components/charts/bar-chart";
+import { Bookmark, Link2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { InsightDetails } from "@/components/insights/insight-details";
 import { InsightQueryPanel } from "@/components/insights/insight-query-panel";
+import { MatchCard } from "@/components/insights/match-card";
 import { SavedInsightActions } from "@/components/insights/saved-insight-actions";
-import { CardGridSkeleton, TableSkeleton } from "@/components/shared/skeletons";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getTrendData } from "@/lib/db/dashboard";
-import { formatRelative, humanize } from "@/lib/format";
-import { generateProactiveInsights } from "@/lib/insights/proactive";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Pagination } from "@/components/shared/pagination";
+import { CardGridSkeleton } from "@/components/shared/skeletons";
+import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { formatRelative } from "@/lib/format";
+import { MATCH_CARD_PAGE_SIZE, listMatchCards, matchCardFiltersSchema } from "@/lib/insights/match-cards";
 import type { InsightResult } from "@/lib/insights/types";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Insights" };
 
-async function ProactiveInsights() {
-  const insights = await generateProactiveInsights(await createClient());
+type SearchParams = Record<string, string | string[] | undefined>;
+const firstValues = (raw: SearchParams) => Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
+
+function Filters() {
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      {insights.map((insight) => (
-        <Card key={insight.title}>
-          <CardHeader>
-            <CardTitle className="text-base">{insight.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-4xl font-semibold tabular-nums">{insight.count}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{insight.summary}</p>
-            <details className="mt-4 group">
-              <summary className="cursor-pointer text-sm font-medium underline-offset-2 hover:underline">
-                Customers, evidence and next step
-              </summary>
-              <div className="mt-4">
-                <InsightDetails result={insight} />
-              </div>
-            </details>
-          </CardContent>
-        </Card>
-      ))}
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      <div className="col-span-2 sm:contents"><SearchFilter param="customer" placeholder="Search customers" /></div>
+      <div className="col-span-2 sm:contents"><SearchFilter param="vehicle" placeholder="Search vehicles" /></div>
+      <SelectFilter param="focus" label="Focus" allLabel="everything" options={[
+        { value: "aging", label: "Aging stock (60+ days)" }, { value: "ready", label: "Ready to buy, not contacted" },
+      ]} />
+      <SelectFilter param="show" label="Show" allLabel="all matches" options={[
+        { value: "new", label: "Not acted on yet" }, { value: "open", label: "Open opportunities" },
+      ]} />
+      <SelectFilter param="relevance" label="Fit" allLabel="good or better" options={[{ value: "strong", label: "Strong only (80+)" }]} />
+      <SelectFilter param="budget" label="Budget" allLabel="any" options={[{ value: "within", label: "Within their budget" }]} />
     </div>
   );
 }
 
-async function Trends() {
-  const data = await getTrendData(await createClient());
+async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const params = firstValues(await searchParams);
+  const filters = matchCardFiltersSchema.parse(params);
+  const { cards, total } = await listMatchCards(await createClient(), filters);
+  if (cards.length === 0) {
+    return (
+      <EmptyState
+        icon={Link2}
+        title="No matches with these filters"
+        description="Matches appear when a customer's stated preferences fit a vehicle in stock. Clear a filter or the question to see more."
+      />
+    );
+  }
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>What customers want against what is in stock</CardTitle>
-          <CardDescription>Customers who asked for each type, next to vehicles available now.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <BarChart
-            data={data.demandVsSupply.map((row) => ({ label: row.bodyType === "suv" ? "SUV" : humanize(row.bodyType), wanted: row.wanted, inStock: row.inStock }))}
-            series={[{ key: "wanted", label: "Customers asking", color: CHART_PRIMARY }, { key: "inStock", label: "In stock", color: CHART_SECONDARY }]}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>How long stock has been on the lot</CardTitle>
-          <CardDescription>Available vehicles by days on the lot.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <BarChart data={data.aging} series={[{ key: "vehicles", label: "Vehicles", color: CHART_PRIMARY }]} />
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <p className="text-sm text-muted-foreground">{total} {total === 1 ? "match" : "matches"}, best fit first</p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {cards.map((card) => <MatchCard key={`${card.customer.id}:${card.vehicle.id}`} card={card} />)}
+      </div>
+      <Pagination page={filters.page} pageSize={MATCH_CARD_PAGE_SIZE} total={total} pathname="/admin/insights" searchParams={params} />
+    </>
   );
 }
 
-async function SavedInsights() {
+async function SavedQuestions() {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("insights").select("id, title, summary, customer_count, frequency, last_run_at, result")
+    .from("insights").select("id, title, frequency, last_run_at, result")
     .eq("is_saved", true).order("created_at", { ascending: false });
-  if (error) throw new Error(`Could not load saved insights: ${error.message}`);
-  if (data.length === 0) {
-    return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No saved insights yet. Ask a question above and choose “Save insight” to track it over time.</p>;
-  }
+  if (error) throw new Error(`Could not load saved questions: ${error.message}`);
 
   return (
-    <div className="flex flex-col gap-3">
-      {data.map((insight) => (
-        <Card key={insight.id}>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-4">
-                <p className="text-3xl font-semibold tabular-nums">{insight.customer_count}</p>
-                <div>
-                  <p className="text-sm font-medium">{insight.title}</p>
-                  <p className="text-sm text-muted-foreground">{insight.summary}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Last run {formatRelative(insight.last_run_at).toLowerCase()}</p>
-                </div>
-              </div>
-              <SavedInsightActions insightId={insight.id} frequency={insight.frequency} title={insight.title} />
-            </div>
-            <details>
-              <summary className="cursor-pointer text-sm font-medium underline-offset-2 hover:underline">Latest result</summary>
-              <div className="mt-4">
-                <InsightDetails result={insight.result as unknown as InsightResult} />
-              </div>
-            </details>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button variant="outline"><Bookmark className="size-4" aria-hidden /> Saved questions ({data.length})</Button>
+      </SheetTrigger>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Saved questions</SheetTitle>
+          <SheetDescription>Questions you asked and kept. Each re-runs on its schedule.</SheetDescription>
+        </SheetHeader>
+        <ul className="flex flex-col gap-3 px-4 pb-4">
+          {data.length === 0 && <li className="text-sm text-muted-foreground">Ask a question and choose “Save question” to keep it here.</li>}
+          {data.map((insight) => {
+            const result = insight.result as unknown as InsightResult;
+            const target = new URLSearchParams({ question: insight.title });
+            if (result.customers.length > 0) target.set("ids", result.customers.map((customer) => customer.id).join(","));
+            else target.set("vehicles", result.vehicles.map((vehicle) => vehicle.id).join(",") || "none");
+            return (
+              <li key={insight.id} className="flex flex-col gap-2 rounded-md border p-3">
+                <Link href={`/admin/insights?${target.toString()}`} className="text-sm font-medium hover:underline">{insight.title}</Link>
+                <p className="text-xs text-muted-foreground">Last run {formatRelative(insight.last_run_at).toLowerCase()}</p>
+                <SavedInsightActions insightId={insight.id} frequency={insight.frequency} title={insight.title} />
+              </li>
+            );
+          })}
+        </ul>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-export default function InsightsPage() {
+/** Every customer–vehicle match worth acting on, as cards. Each card opens or creates the opportunity. */
+export default function InsightsPage({ searchParams }: PageProps<"/admin/insights">) {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Insights"
-        description="Ask a question about your customers and inventory, or start from an opportunity found for you. Every answer lists its evidence."
+        description="Customers matched to vehicles in stock, best fit first. Open the opportunity, or create one in a click."
+        actions={<Suspense fallback={null}><SavedQuestions /></Suspense>}
       />
-      <section aria-labelledby="proactive-heading" className="-mt-6">
-        <h2 id="proactive-heading" className="mb-3 text-sm font-medium text-muted-foreground">Found for you, from live data</h2>
-        <Suspense fallback={<CardGridSkeleton cards={3} />}>
-          <ProactiveInsights />
-        </Suspense>
-      </section>
-      <InsightQueryPanel />
-      <section aria-labelledby="trends-heading">
-        <h2 id="trends-heading" className="mb-3 text-sm font-medium text-muted-foreground">Trends</h2>
-        <Suspense fallback={<CardGridSkeleton cards={2} />}>
-          <Trends />
-        </Suspense>
-      </section>
-      <section aria-labelledby="saved-heading">
-        <h2 id="saved-heading" className="mb-3 text-sm font-medium text-muted-foreground">Saved insights</h2>
-        <Suspense fallback={<TableSkeleton rows={2} />}>
-          <SavedInsights />
-        </Suspense>
-      </section>
+      <Suspense fallback={null}>
+        <InsightQueryPanel />
+        <Filters />
+      </Suspense>
+      <Suspense fallback={<CardGridSkeleton cards={6} />}>
+        <Cards searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

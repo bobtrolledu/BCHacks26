@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { vehicleSatisfiesAlert } from "@/lib/alerts/match";
 import { saveStrongMatches } from "@/lib/matching/run";
 import { MATCH_THRESHOLDS } from "@/lib/matching/weights";
 import type { Database, Enums } from "@/types/database";
@@ -31,6 +32,17 @@ interface Context {
   dealershipId: string;
   config: Record<string, unknown>;
   trigger: AutomationTrigger;
+  /** The dealership's manager when it has exactly one, for records with no owner. Null otherwise. */
+  soleManagerId: string | null;
+}
+
+/**
+ * Who should hear about a customer: their owner, or the dealership's manager
+ * when it has exactly one. With several managers an unowned customer is left
+ * for a manager to pick up rather than guessed.
+ */
+function recipientFor(context: Context, ownerId: string | null): string | null {
+  return ownerId ?? context.soleManagerId;
 }
 
 function numberSetting(config: Record<string, unknown>, key: string, fallback: number): number {
@@ -56,7 +68,7 @@ async function notify(
   throw new Error(`Could not create notification: ${error.message}`);
 }
 
-/** New inventory match: strong matches for new vehicles become opportunities, and the salesperson is told. */
+/** New inventory match: strong matches for new vehicles become opportunities, and the customer's owner is told. */
 async function newInventoryMatch(context: Context): Promise<AutomationOutcome> {
   const minScore = numberSetting(context.config, "minScore", MATCH_THRESHOLDS.strong);
   const scopes = context.trigger.vehicleIds?.length ? context.trigger.vehicleIds.map((vehicleId) => ({ vehicleId })) : [{}];
@@ -69,9 +81,10 @@ async function newInventoryMatch(context: Context): Promise<AutomationOutcome> {
     alreadyExisting += result.alreadyExisting;
     for (const match of result.created) {
       opportunities += 1;
-      if (!match.customer.assignedUserId) continue;
+      const recipient = recipientFor(context, match.customer.assignedUserId);
+      if (!recipient) continue;
       const created = await notify(context, {
-        userId: match.customer.assignedUserId, type: "new_match",
+        userId: recipient, type: "new_match",
         title: `New match for ${match.customer.name}`,
         body: `The ${match.vehicle.label} scores ${match.result.score}/100 against what they asked for.`,
         link: `/customers/${match.customer.id}`,
@@ -80,7 +93,55 @@ async function newInventoryMatch(context: Context): Promise<AutomationOutcome> {
       if (created) notifications += 1;
     }
   }
-  return { status: "success", itemsCreated: opportunities, details: { opportunities, notifications, alreadyExisting, minScore } };
+  const alertNotifications = await notifyMatchingAlerts(context);
+  return {
+    status: "success", itemsCreated: opportunities + alertNotifications,
+    details: { opportunities, notifications, alreadyExisting, minScore, alertNotifications },
+  };
+}
+
+/**
+ * Customer alerts: when an available vehicle satisfies an active alert, the
+ * customer's manager is told once per alert and vehicle. Scoped to the
+ * triggering vehicles when there are any, otherwise all available stock.
+ */
+async function notifyMatchingAlerts(context: Context): Promise<number> {
+  let vehicles = context.db.from("vehicles").select("id, year, make, model, body_type, drivetrain, mileage, price")
+    .eq("dealership_id", context.dealershipId).eq("status", "available");
+  if (context.trigger.vehicleIds?.length) vehicles = vehicles.in("id", context.trigger.vehicleIds);
+  const [stock, alerts] = await Promise.all([
+    vehicles,
+    context.db.from("customer_alerts")
+      .select("id, created_by, makes, models, body_types, drivetrains, budget_min, budget_max, mileage_max, year_min, customers!inner(id, first_name, last_name, assigned_user_id, status)")
+      .eq("dealership_id", context.dealershipId).eq("is_active", true).in("customers.status", ["active", "dormant"]),
+  ]);
+  if (stock.error) throw new Error(`Could not load vehicles for alerts: ${stock.error.message}`);
+  if (alerts.error) throw new Error(`Could not load alerts: ${alerts.error.message}`);
+
+  let created = 0;
+  for (const alert of alerts.data) {
+    const recipient = recipientFor(context, alert.customers.assigned_user_id) ?? alert.created_by;
+    if (!recipient) continue;
+    let triggered = false;
+    for (const vehicle of stock.data.filter((candidate) => vehicleSatisfiesAlert(alert, candidate))) {
+      const label = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+      const notified = await notify(context, {
+        userId: recipient, type: "alert_match",
+        title: `${alert.customers.first_name} ${alert.customers.last_name}'s alert: ${label}`,
+        body: "A vehicle in stock fits what this customer is waiting for.",
+        link: `/customers/${alert.customers.id}`, dedupeKey: `alert:${alert.id}:${vehicle.id}`,
+      });
+      if (notified) {
+        created += 1;
+        triggered = true;
+      }
+    }
+    if (triggered) {
+      const updated = await context.db.from("customer_alerts").update({ last_triggered_at: new Date().toISOString() }).eq("id", alert.id);
+      if (updated.error) throw new Error(`Could not update alert: ${updated.error.message}`);
+    }
+  }
+  return created;
 }
 
 /** Dormant lead recovery: customers with no recent contact and no purchase get a follow-up task. */
@@ -112,7 +173,7 @@ async function dormantLeadRecovery(context: Context): Promise<AutomationOutcome>
     if (taken.has(keyFor(customer.id))) continue;
     const days = Math.floor((Date.now() - new Date(customer.last_contacted_at!).getTime()) / DAY_MS);
     const inserted = await context.db.from("tasks").insert({
-      dealership_id: context.dealershipId, customer_id: customer.id, assigned_user_id: customer.assigned_user_id,
+      dealership_id: context.dealershipId, customer_id: customer.id, assigned_user_id: recipientFor(context, customer.assigned_user_id),
       type: "follow_up", title: `Follow up with ${customer.first_name} ${customer.last_name}`,
       description: `No contact for ${days} days and no purchase on record. ${customer.customer_profiles?.summary ?? ""}`.trim(),
       due_at: new Date(Date.now() + 2 * DAY_MS).toISOString(), dedupe_key: keyFor(customer.id),
@@ -122,7 +183,8 @@ async function dormantLeadRecovery(context: Context): Promise<AutomationOutcome>
       throw new Error(`Could not create follow-up task: ${inserted.error.message}`);
     }
     tasks += 1;
-    if (customer.assigned_user_id) tasksPerUser.set(customer.assigned_user_id, (tasksPerUser.get(customer.assigned_user_id) ?? 0) + 1);
+    const recipient = recipientFor(context, customer.assigned_user_id);
+    if (recipient) tasksPerUser.set(recipient, (tasksPerUser.get(recipient) ?? 0) + 1);
 
     if (customer.status === "active") {
       const updated = await context.db.from("customers").update({ status: "dormant", lead_status: "dormant" }).eq("id", customer.id);
@@ -143,7 +205,7 @@ async function dormantLeadRecovery(context: Context): Promise<AutomationOutcome>
   return { status: "success", itemsCreated: tasks, details: { eligible: customers.length, tasks, flaggedForReview: flagged, dormantDays } };
 }
 
-/** High-intent customer: tell the salesperson and mark the customer's open opportunities as priority. */
+/** High-intent customer: tell the customer's owner and mark their open opportunities as priority. */
 async function highIntentCustomer(context: Context): Promise<AutomationOutcome> {
   let query = context.db
     .from("customer_profiles")
@@ -166,9 +228,10 @@ async function highIntentCustomer(context: Context): Promise<AutomationOutcome> 
     if (flagged.error) throw new Error(`Could not prioritize opportunities: ${flagged.error.message}`);
     prioritized += flagged.data.length;
 
-    if (!customer.assigned_user_id) continue;
+    const recipient = recipientFor(context, customer.assigned_user_id);
+    if (!recipient) continue;
     const created = await notify(context, {
-      userId: customer.assigned_user_id, type: "high_intent",
+      userId: recipient, type: "high_intent",
       title: `${customer.first_name} ${customer.last_name} is ready to buy`,
       body: profile.purchase_timeline ? `Stated timeline: ${profile.purchase_timeline}. Prioritize this follow-up.` : "Their latest conversation shows high purchase intent.",
       link: `/customers/${customer.id}`, dedupeKey: `high-intent:${customer.id}`,
@@ -208,7 +271,10 @@ export async function runAutomation(db: Db, dealershipId: string, template: Temp
     try {
       const config = automation.config && typeof automation.config === "object" && !Array.isArray(automation.config)
         ? (automation.config as Record<string, unknown>) : {};
-      outcome = await TEMPLATES[template]({ db, dealershipId, config, trigger });
+      const managers = await db.from("users").select("id").eq("dealership_id", dealershipId).eq("role", "manager");
+      if (managers.error) throw new Error(`Could not load managers: ${managers.error.message}`);
+      const soleManagerId = managers.data.length === 1 ? managers.data[0].id : null;
+      outcome = await TEMPLATES[template]({ db, dealershipId, config, trigger, soleManagerId });
     } catch (runError) {
       console.error(`[automation.${template}]`, runError instanceof Error ? runError.message : runError);
       outcome = { status: "failed", itemsCreated: 0, details: { error: runError instanceof Error ? runError.message : "Unknown error" } };

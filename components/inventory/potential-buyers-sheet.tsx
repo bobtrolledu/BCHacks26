@@ -27,7 +27,7 @@ export function PotentialBuyersSheet({ vehicleId, vehicleLabel, count }: { vehic
     else setError(result.error);
   }
 
-  if (count === 0) return <span className="text-muted-foreground">None</span>;
+  if (count === 0) return <span className="text-xs text-muted-foreground">No buyers yet</span>;
 
   return (
     <Sheet onOpenChange={(open) => { if (open) void load(); else setMatches(null); }}>

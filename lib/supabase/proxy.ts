@@ -9,8 +9,8 @@ const PUBLIC_PATHS = ["/login", "/signup", "/shop"];
 
 /**
  * Refreshes the Supabase session cookie on every request and performs the
- * auth and role redirects. Real authorization still happens in the data
- * layer (RLS) and in requireUser/requireManager.
+ * auth redirects. Real authorization still happens in the data layer (RLS)
+ * and in requireUser.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
@@ -48,13 +48,14 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (isCustomer) return under("/portal") ? response : redirectTo("/portal");
   if (isPublic || under("/portal")) return redirectTo("/");
 
-  // Role-based redirects happen here, as real HTTP redirects. Doing them while the
-  // page streams makes React report a failed Suspense boundary before the browser moves on.
-  const isHome = pathname === "/";
-  if (isHome || under("/admin")) {
-    const { data: user } = await supabase.from("users").select("role").eq("id", data!.claims.sub).maybeSingle();
-    if (user && isHome) return redirectTo(user.role === "manager" ? "/admin" : "/customers/matches");
-    if (user && user.role !== "manager") return redirectTo("/customers/matches");
+  // Staff: only managers may sign in. A former salesperson's session is ended here.
+  // The users row is read with the user's own client, so RLS (which only serves
+  // managers) decides; redirects are real HTTP redirects, not mid-stream ones.
+  const { data: manager } = await supabase.from("users").select("id").eq("id", data!.claims.sub).maybeSingle();
+  if (!manager) {
+    await supabase.auth.signOut();
+    return redirectTo("/login?access=revoked");
   }
+  if (pathname === "/" || pathname === "/admin") return redirectTo("/admin/board");
   return response;
 }

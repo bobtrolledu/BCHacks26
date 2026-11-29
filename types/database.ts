@@ -771,6 +771,67 @@ export type Database = {
           },
         ]
       }
+      marketplace_listings: {
+        Row: {
+          dealership_id: string
+          published_at: string
+          published_by: string
+          vehicle_id: string
+        }
+        Insert: {
+          dealership_id: string
+          published_at?: string
+          published_by: string
+          vehicle_id: string
+        }
+        Update: {
+          dealership_id?: string
+          published_at?: string
+          published_by?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_listings_dealership_id_fkey"
+            columns: ["dealership_id"]
+            isOneToOne: false
+            referencedRelation: "dealerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_published_by_fkey"
+            columns: ["published_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_listings_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: true
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_rate_limits: {
+        Row: {
+          owner_id: string
+          request_count: number
+          window_started_at: string
+        }
+        Insert: {
+          owner_id: string
+          request_count: number
+          window_started_at: string
+        }
+        Update: {
+          owner_id?: string
+          request_count?: number
+          window_started_at?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           automation_run_id: string | null
@@ -980,6 +1041,103 @@ export type Database = {
           },
         ]
       }
+      ownership_reviews: {
+        Row: {
+          created_at: string
+          dealership_id: string
+          id: string
+          previous_owner_id: string | null
+          reason: string
+          record_id: string
+          record_type: string
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          dealership_id: string
+          id?: string
+          previous_owner_id?: string | null
+          reason: string
+          record_id: string
+          record_type: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          dealership_id?: string
+          id?: string
+          previous_owner_id?: string | null
+          reason?: string
+          record_id?: string
+          record_type?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ownership_reviews_dealership_id_fkey"
+            columns: ["dealership_id"]
+            isOneToOne: false
+            referencedRelation: "dealerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ownership_reviews_previous_owner_id_fkey"
+            columns: ["previous_owner_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ownership_reviews_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shopper_profiles: {
+        Row: {
+          body_type: string | null
+          created_at: string
+          drivetrain: string | null
+          embedding: string
+          expires_at: string
+          max_price: number | null
+          name: string
+          needs: string
+          owner_id: string
+          updated_at: string
+        }
+        Insert: {
+          body_type?: string | null
+          created_at?: string
+          drivetrain?: string | null
+          embedding: string
+          expires_at?: string
+          max_price?: number | null
+          name: string
+          needs: string
+          owner_id: string
+          updated_at?: string
+        }
+        Update: {
+          body_type?: string | null
+          created_at?: string
+          drivetrain?: string | null
+          embedding?: string
+          expires_at?: string
+          max_price?: number | null
+          name?: string
+          needs?: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       tasks: {
         Row: {
           assigned_user_id: string | null
@@ -1108,106 +1266,6 @@ export type Database = {
           },
         ]
       }
-      marketplace_listings: {
-        Row: {
-          dealership_id: string
-          published_at: string
-          published_by: string
-          vehicle_id: string
-        }
-        Insert: {
-          dealership_id: string
-          published_at?: string
-          published_by: string
-          vehicle_id: string
-        }
-        Update: {
-          dealership_id?: string
-          published_at?: string
-          published_by?: string
-          vehicle_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "marketplace_listings_dealership_id_fkey"
-            columns: ["dealership_id"]
-            isOneToOne: false
-            referencedRelation: "dealerships"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_listings_published_by_fkey"
-            columns: ["published_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "marketplace_listings_vehicle_id_fkey"
-            columns: ["vehicle_id"]
-            isOneToOne: true
-            referencedRelation: "vehicles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      marketplace_rate_limits: {
-        Row: {
-          owner_id: string
-          request_count: number
-          window_started_at: string
-        }
-        Insert: {
-          owner_id: string
-          request_count: number
-          window_started_at: string
-        }
-        Update: {
-          owner_id?: string
-          request_count?: number
-          window_started_at?: string
-        }
-        Relationships: []
-      }
-      shopper_profiles: {
-        Row: {
-          body_type: string | null
-          created_at: string
-          drivetrain: string | null
-          embedding: string
-          max_price: number | null
-          name: string
-          needs: string
-          owner_id: string
-          expires_at: string
-          updated_at: string
-        }
-        Insert: {
-          body_type?: string | null
-          created_at?: string
-          drivetrain?: string | null
-          embedding: string
-          max_price?: number | null
-          name: string
-          needs: string
-          owner_id: string
-          expires_at?: string
-          updated_at?: string
-        }
-        Update: {
-          body_type?: string | null
-          created_at?: string
-          drivetrain?: string | null
-          embedding?: string
-          max_price?: number | null
-          name?: string
-          needs?: string
-          owner_id?: string
-          expires_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       vehicles: {
         Row: {
           acquired_at: string
@@ -1320,6 +1378,10 @@ export type Database = {
           source_id: string
         }[]
       }
+      reassign_salesperson_records: {
+        Args: { target_dealership: string }
+        Returns: Json
+      }
       search_conversations: {
         Args: { match_count?: number; search_query: string }
         Returns: {
@@ -1330,14 +1392,11 @@ export type Database = {
         }[]
       }
       search_marketplace_vehicles: {
-        Args: {
-          match_count?: number
-          min_similarity?: number
-        }
+        Args: { match_count?: number; min_similarity?: number }
         Returns: {
           body_type: string
           dealership_name: string
-          description: string | null
+          description: string
           drivetrain: string
           features: string[]
           fuel_type: string
@@ -1347,7 +1406,7 @@ export type Database = {
           model: string
           price: number
           similarity: number
-          trim: string | null
+          trim: string
           year: number
         }[]
       }

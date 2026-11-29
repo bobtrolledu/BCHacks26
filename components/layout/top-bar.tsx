@@ -21,7 +21,7 @@ async function TopBarContent() {
 
   return (
     <>
-      <MobileNav isManager={user.role === "manager"} />
+      <MobileNav />
       <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em] md:hidden">Deadstock</span>
       <div className="ml-auto flex items-center gap-1">
         <ThemeToggle />
@@ -38,8 +38,7 @@ async function TopBarContent() {
         <UserMenu
           fullName={user.fullName}
           email={user.email}
-          roleLabel={user.role === "manager" ? "Manager" : "Salesperson"}
-          isManager={user.role === "manager"}
+          roleLabel="Manager"
         />
       </div>
     </>

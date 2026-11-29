@@ -6,7 +6,7 @@ import { vehicleUpdateSchema } from "@/lib/validation/schemas";
 
 /** Updates a vehicle's availability or price. Managers only. */
 export async function PATCH(request: Request, context: RouteContext<"/api/vehicles/[id]">) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const id = z.uuid().safeParse((await context.params).id);
   if (!id.success) return jsonError(400, "Invalid vehicle id.");

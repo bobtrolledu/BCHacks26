@@ -8,7 +8,7 @@ const bodySchema = z.object({ query: z.string().trim().min(3, "Enter a longer qu
 
 /** Answers a manager's question with a structured insight. */
 export async function POST(request: Request) {
-  const auth = await requireApiUser({ managerOnly: true });
+  const auth = await requireApiUser();
   if (!auth.ok) return auth.response;
   const body = await parseBody(request, bodySchema);
   if (!body.ok) return body.response;

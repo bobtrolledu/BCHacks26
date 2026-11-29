@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, CarFront, LoaderCircle, MapPin, Search, Sparkles, UserPlus } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { VehiclePhoto } from "@/components/shared/vehicle-photo";
 import { apiRequest } from "@/lib/api/client";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { EMPTY_SHOPPER_PROFILE, SHOPPER_DRAFT_KEY, shopperProfileSchema, type ShopperProfile } from "@/lib/marketplace/profile";
@@ -184,18 +185,11 @@ export function ShopExperience() {
             <div className="grid gap-4 sm:grid-cols-2">
               {result.vehicles.map((vehicle) => (
                 <article key={vehicle.id} className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
-                  <div className="relative aspect-[4/3] bg-muted">
-                    {vehicle.imageUrl ? (
-                      // A plain <img>: the photo loads straight from the listing's own site and is never copied or re-served by this app.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={vehicle.imageUrl} alt={`${vehicle.title}${vehicle.trim ? ` ${vehicle.trim}` : ""}`} loading="lazy" className="size-full object-cover" />
-                    ) : (
-                      <div className="flex size-full items-center justify-center text-muted-foreground"><CarFront className="size-10" aria-hidden /></div>
-                    )}
+                  <VehiclePhoto imageUrl={vehicle.imageUrl} alt={`${vehicle.title}${vehicle.trim ? ` ${vehicle.trim}` : ""}`}>
                     {vehicle.score !== null && (
                       <span className="absolute right-3 top-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold tabular-nums">{vehicle.score} / 100 fit</span>
                     )}
-                  </div>
+                  </VehiclePhoto>
                   <div className="flex flex-1 flex-col gap-3 p-5">
                     <div>
                       <h3 className="font-heading text-lg font-medium leading-snug">{vehicle.title}</h3>

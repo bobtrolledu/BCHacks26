@@ -1,5 +1,5 @@
-import { Car } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { VehiclePhoto } from "@/components/shared/vehicle-photo";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { BODY_TYPE_LABELS } from "@/lib/portal/preferences-form";
@@ -22,16 +22,9 @@ export function VehicleCard({ vehicle, reasons, requested }: { vehicle: PortalVe
   const bodyLabel = BODY_TYPE_LABELS[vehicle.bodyType as keyof typeof BODY_TYPE_LABELS] ?? vehicle.bodyType;
   return (
     <Card className="h-full overflow-hidden pt-0">
-      <div className="relative aspect-[4/3] bg-muted">
-        {vehicle.imageUrl ? (
-          // A plain <img>: the photo loads straight from the listing's own site and is never copied or re-served by this app.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={vehicle.imageUrl} alt={`${vehicle.title}${vehicle.trim ? ` ${vehicle.trim}` : ""}`} loading="lazy" className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground"><Car className="size-10" aria-hidden /></div>
-        )}
+      <VehiclePhoto imageUrl={vehicle.imageUrl} alt={`${vehicle.title}${vehicle.trim ? ` ${vehicle.trim}` : ""}`}>
         {vehicle.isNew && <Badge className="absolute left-3 top-3">New arrival</Badge>}
-      </div>
+      </VehiclePhoto>
       <CardContent className="flex h-full flex-col gap-3">
         <div>
           <h2 className="font-heading text-lg font-medium leading-snug">{vehicle.title}</h2>

@@ -16,8 +16,10 @@ export interface CurrentUser {
 }
 
 /**
- * The signed-in user with their dealership and role, or null. Cached per
- * request. Reads cookies, so callers must render inside a <Suspense> boundary.
+ * The signed-in staff member, or null. Only managers count: a former
+ * salesperson's session returns null (RLS also hides their dealership).
+ * Cached per request. Reads cookies, so callers must render inside a
+ * <Suspense> boundary.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
@@ -30,7 +32,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     .select("id, dealership_id, full_name, email, role, dealerships(name)")
     .eq("id", userId)
     .maybeSingle();
-  if (!data) return null;
+  if (!data || data.role !== "manager") return null;
 
   return {
     id: data.id,
@@ -42,17 +44,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
-/** Returns the signed-in user or redirects to the login page. */
+/** Returns the signed-in manager or redirects to the login page. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  return user;
-}
-
-/** Returns the signed-in manager, or redirects salespeople to their workspace. */
-export async function requireManager(): Promise<CurrentUser> {
-  const user = await requireUser();
-  if (user.role !== "manager") redirect("/customers/matches");
   return user;
 }
 

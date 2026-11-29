@@ -14,7 +14,7 @@ import { designedCustomers } from "./data/customers";
 import { seedOpportunities } from "./data/opportunities";
 import type { SeedCustomer, UserKey } from "./data/types";
 import { CUSTOMER_ACCOUNT_TYPE } from "@/lib/auth/account-type";
-import { DEMO_DEALERSHIP, DEMO_PORTAL_CUSTOMER, OTHER_DEALERSHIP, demoUsers, otherDealershipUser } from "./data/users";
+import { DEMO_DEALERSHIP, DEMO_PORTAL_CUSTOMER, OTHER_DEALERSHIP, demoUsers, otherDealershipUsers } from "./data/users";
 import { vehicles } from "./data/vehicles";
 
 loadEnvConfig(process.cwd());
@@ -48,7 +48,7 @@ async function main() {
     if (error && error.status !== 404) throw new Error(`delete portal login: ${error.message}`);
   }
   check("delete dealerships", await db.from("dealerships").delete().in("id", [DEMO_DEALERSHIP.id, OTHER_DEALERSHIP.id]));
-  const demoEmails = new Set([...demoUsers.map((user) => user.email), otherDealershipUser.email, DEMO_PORTAL_CUSTOMER.email]);
+  const demoEmails = new Set([...demoUsers.map((user) => user.email), ...otherDealershipUsers.map((user) => user.email), DEMO_PORTAL_CUSTOMER.email]);
   const existing = await db.auth.admin.listUsers({ perPage: 1000 });
   if (existing.error) throw new Error(`list auth users: ${existing.error.message}`);
   for (const user of existing.data.users) {
@@ -72,7 +72,8 @@ async function main() {
 
   const userIds = {} as Record<UserKey, string>;
   for (const user of demoUsers) userIds[user.key] = await createUser(DEMO_DEALERSHIP.id, user);
-  const otherUserId = await createUser(OTHER_DEALERSHIP.id, otherDealershipUser);
+  const otherUserIds: Record<string, string> = {};
+  for (const user of otherDealershipUsers) otherUserIds[user.key] = await createUser(OTHER_DEALERSHIP.id, user);
 
   // 3. Vehicles.
   const vehicleIds = new Map<string, string>();
@@ -201,15 +202,19 @@ async function main() {
     },
     {
       dealership_id: DEMO_DEALERSHIP.id, template: "high_intent_customer", name: "High-intent customer",
-      description: "Notify the assigned salesperson when a customer's purchase intent is high.", config: {},
+      description: "Notify the customer's manager when their purchase intent is high.", config: {},
     },
   ]));
 
   // 8. A second dealership, to verify tenant isolation.
   const otherCustomerId = randomUUID();
   check("insert other customer", await db.from("customers").insert({
-    id: otherCustomerId, dealership_id: OTHER_DEALERSHIP.id, assigned_user_id: otherUserId,
+    id: otherCustomerId, dealership_id: OTHER_DEALERSHIP.id, assigned_user_id: otherUserIds.owen,
     first_name: "Isolated", last_name: "Tenant", email: "isolated.tenant@example.com", last_contacted_at: daysAgo(5),
+  }));
+  check("insert unowned customer", await db.from("customers").insert({
+    dealership_id: OTHER_DEALERSHIP.id, assigned_user_id: otherUserIds.sam,
+    first_name: "Needs", last_name: "Owner", email: "needs.owner@example.com", last_contacted_at: daysAgo(9),
   }));
   check("insert other conversation", await db.from("conversations").insert({
     dealership_id: OTHER_DEALERSHIP.id, customer_id: otherCustomerId, type: "email", direction: "inbound",
@@ -221,9 +226,14 @@ async function main() {
     body_type: "suv", drivetrain: "AWD", fuel_type: "gas", mileage: 40000, price: 39900,
   }));
 
+  // 9. Retire the former salespeople, exactly as a real dealership is migrated.
+  const { retireSalespeople } = await import("@/lib/staff/retire-salespeople");
+  const retired = await retireSalespeople(db);
+
   console.log("Seed complete:", {
     users: demoUsers.length, vehicles: vehicleRows.length, customers: customerRows.length,
     conversations: conversationRows.length, preferences: preferenceRows.length, opportunities: seedOpportunities.length,
+    reassigned: retired.map((entry) => `${entry.dealershipName}: ${entry.moved.customers} customers moved, ${entry.flagged} to assign`),
   });
 }
 

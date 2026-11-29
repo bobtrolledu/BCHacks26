@@ -150,7 +150,7 @@ export async function computeMatches(db: Db, scope: MatchScope = {}): Promise<Ma
 /**
  * Saves a match as an opportunity with its evidence. Idempotent: a customer and
  * vehicle pair has at most one opportunity, so a repeat call refreshes the
- * score and evidence but keeps the status a salesperson has set.
+ * score and evidence but keeps the status a manager has set.
  */
 export async function saveOpportunity(
   db: Db,

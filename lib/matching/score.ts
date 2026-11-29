@@ -67,7 +67,7 @@ export interface MatchScore {
   tier: "strong" | "good" | "weak";
   breakdown: Record<keyof typeof MATCH_WEIGHTS, FactorScore>;
   reasons: MatchReason[];
-  /** Things a salesperson should know that count against the match. */
+  /** Things the manager should know that count against the match. */
   cautions: string[];
 }
 
