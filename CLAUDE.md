@@ -1,4 +1,4 @@
-# CLAUDE.md — Deadstock
+# CLAUDE.md (Deadstock)
 
 Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. It finds forgotten customer conversations, works out what each customer wanted, matches them to current inventory, and turns each match into a follow-up opportunity backed by evidence.
 

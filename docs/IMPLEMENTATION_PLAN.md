@@ -1,4 +1,4 @@
-# Deadstock — Implementation Plan
+# Deadstock Implementation Plan
 
 This plan turns the Deadstock roadmap into concrete build steps. It settles the architecture questions up front, so each phase can be built and checked without stopping to redesign anything.
 
@@ -173,7 +173,7 @@ Every phase ends with this **definition of done**:
 4. A short report: files changed, setup steps needed, anything left unfinished.
 5. A commit on a feature branch. Then **stop and wait for the go-ahead** on the next phase.
 
-### Phase 0 — Initialization (~45 min)
+### Phase 0: Initialization (~45 min)
 1. Install Node if it's missing (with your approval).
 2. Run `npx create-next-app@latest .` (TypeScript, App Router, Tailwind, ESLint, no `src/`, `@/*` alias).
 3. Replace the Python `.gitignore` with a Node/Next one that keeps `.env*` ignored and allows `.env.example`.
@@ -186,7 +186,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** `npm run dev` serves both routes; `/api/health` returns ok; no secret appears in the client bundle (grep `.next/static` for the service key name).
 
-### Phase 1 — Database and seed data (~1.5 h)
+### Phase 1: Database and seed data (~1.5 h)
 1. Write migrations `0001`–`0004` as specified in section 3, then `npm run db:push` and `npm run db:types`.
 2. Write the seed data files covering scenarios S1–S11, plus `seed.ts`. Seeding uses the service role, is idempotent (it wipes the dealership's rows, then inserts), creates the auth users through the admin API, and inserts preferences with `source='seed'` that are linked to their conversations. Customer profiles are built by the deterministic aggregator (`lib/ai/profile.ts`, the non-LLM part, written now).
 3. Seed about 12 opportunities, including James → M340i.
@@ -194,7 +194,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** counts are in range; RLS blocks a request with no session; the S1–S11 records exist and are linked correctly.
 
-### Phase 2 — Frontend foundation and auth (~1.5 h)
+### Phase 2: Frontend foundation and auth (~1.5 h)
 1. Build Sidebar (dark), TopBar (user menu and notification bell), PageHeader, EmptyState, DataTable (sort, filter, paginate), StatCard, ScoreBadge, StatusBadge, EvidenceQuote and a FilterBar.
 2. Add a workspace switcher between Customer Intelligence and Dealership Admin; the Admin option is hidden for salespeople.
 3. Build `/login`, the auth middleware, the role redirect at `/`, and sign-out.
@@ -203,7 +203,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** every route renders when signed in; a salesperson is redirected away from `/admin`; there are no dead buttons (anything not built yet is simply absent).
 
-### Phase 3 — Customer Intelligence (~2.5 h)
+### Phase 3: Customer Intelligence (~2.5 h)
 1. **`/customers`**: a server-side query with search (name, email, phone), filters (status, intent, budget range, last interaction), assigned salesperson, last contacted date, and the number of matching vehicles (from opportunities). Filters live in URL search params.
 2. **`/customers/[id]`**: an overview card, the AI profile panel (each preference shows its confidence and a "source" popover with the quote and a link to the conversation; contradictions are marked), a conversation timeline (newest first, with a type icon, direction and source), a "Log conversation" dialog (`POST /api/conversations`), and recommended vehicles read from opportunities, each with score, reasons and evidence.
 3. **`/customers/alerts`**: a list plus a create/edit dialog (`POST/PATCH/DELETE /api/alerts`) validated with Zod. The "Notify customer" switch is disabled unless the customer has consent recorded, and the server enforces the same rule.
@@ -211,7 +211,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** all four pages read from Supabase; the timeline order is correct; an alert can be created and survives a page reload; James's profile shows the M340i with evidence.
 
-### Phase 4 — AI conversation intelligence (~3 h)
+### Phase 4: AI conversation intelligence (~3 h)
 1. **`lib/ai/schemas.ts`**: a Zod `ExtractionSchema`, converted to JSON Schema for Structured Outputs. Every preference includes `category`, `polarity`, `value`, `confidence` and `evidence_quote` (must be a verbatim substring of the conversation; the server checks this and drops any preference whose quote doesn't match). Unknown fields are `null`, never guessed.
 2. **`lib/ai/extract.ts`** with `POST /api/ai/process-conversation/[id]`: calls the LLM, validates the result, stores a `conversation_extractions` row and inserts `customer_preferences` rows with `source='ai'`, then rebuilds the profile.
 3. **`lib/ai/profile.ts`**: the aggregator, mostly deterministic. It groups preferences by category; when an explicit preference is newer than a conflicting one, the older one is marked `superseded_by` and set inactive. It records `conflicts`, follows budget changes over time, and calculates intent from the latest signals. Only the `summary` sentence comes from the LLM, and it is generated from the active preferences.
@@ -229,7 +229,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** `process:all` completes; embeddings exist for all three types; the query *"AWD performance sedan under $80,000, never purchased"* ranks James first, with a quote from his email; the eval shows no made-up preferences for S10.
 
-### Phase 5 — Inventory and matching engine (~2 h)
+### Phase 5: Inventory and matching engine (~2 h)
 1. **`lib/matching/normalize.ts`**: maps synonyms to standard values (all-wheel drive/4MOTION/xDrive/quattro → AWD; crossover → SUV; and so on). It is applied to vehicles, preferences and alerts. Unit tests cover it.
 2. **`lib/matching/score.ts`**: a pure function `scorePair(profile, prefs, vehicle, similarity) → { score, suitability, intent, breakdown, reasons[], excluded?: reason }`.
    - **Hard exclusions** (no score): the vehicle isn't available; its make or body type is in the customer's exclusions; the customer has purchased; the price is over budget_max (strict budget) or over budget_max × 1.10 (flexible budget).
@@ -244,7 +244,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** all scenario tests pass; a CSV import adds vehicles that match immediately; explanations quote real conversations.
 
-### Phase 6 — Admin dashboard and AI insights (~2.5 h)
+### Phase 6: Admin dashboard and AI insights (~2.5 h)
 1. **`/admin`**: live KPIs (total customers, dormant customers, active opportunities, high-intent leads, inventory count, opportunities not yet contacted, leads recovered in the last 30 days), recent opportunities, leads needing attention, an inventory-aging chart (Recharts), the latest insights, and recent automation runs.
 2. **`lib/insights/query.ts`** with `POST /api/insights/query`: reuses `SearchCriteria` and the hybrid search. Depending on the intent, it adds vehicle-demand aggregation, matching against current inventory, or postponed-purchase detection. Output is a structured `InsightResult`: title, summary, count, customers, vehicles, evidence and suggested action.
 3. **`/admin/insights`**: a query box with example prompts, structured result cards (not a paragraph of text), and a "Create opportunities" action for selected customers.
@@ -253,7 +253,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** no KPI is hard-coded; all 5 example queries from the roadmap return structured results; proactive insight counts match direct SQL counts.
 
-### Phase 7 — Leads and automations (~2 h)
+### Phase 7: Leads and automations (~2 h)
 1. **`/admin/leads`**: a table view and a Kanban view (columns are the 7 lead statuses; status changes through a dropdown). Shows original interest, intent, last contact, matched inventory, salesperson and next action (the next open task). `PATCH /api/customers/[id]/lead-status`.
 2. **`lib/automations/engine.ts`**: `runAutomation(template, trigger, ref)` checks that the automation is enabled, opens an `automation_runs` row, runs the template, and records the counts or the error.
    - **New inventory match**: called after a vehicle is created or imported. For matches scoring ≥ the threshold (default 80) it upserts an opportunity and notifies the salesperson.
@@ -265,7 +265,7 @@ Every phase ends with this **definition of done**:
 
 **Done when:** each template runs and is logged; running each template twice creates no duplicates; disabled automations log `skipped`.
 
-### Phase 8 — Polish, testing and demo (~2 h)
+### Phase 8: Polish, testing and demo (~2 h)
 1. Click through every route at desktop and mobile widths in the in-app browser.
 2. Run the extraction eval with missing and contradictory inputs, plus 5 rewordings of the demo query.
 3. Review the error, loading and empty states on every page.
