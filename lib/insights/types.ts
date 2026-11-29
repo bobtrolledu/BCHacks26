@@ -1,3 +1,4 @@
+import type { ReadingTrait } from "@/lib/matching/traits";
 import type { SearchCriteria } from "@/lib/search/criteria";
 
 export interface InsightCustomer {
@@ -35,6 +36,8 @@ export interface InsightResult {
   about?: "customers" | "vehicles";
   /** When the question names vehicle facts ("vintage", "BMW", "under $50k"): the matched vehicles that fit, so cards show only those. */
   cardVehicleIds?: string[];
+  /** For a vague question: the traits it was read as, so the cards can say why each car fits. */
+  reading?: ReadingTrait[];
 }
 
 export interface InsightQueryResponse {
@@ -43,4 +46,6 @@ export interface InsightQueryResponse {
   criteria: SearchCriteria;
   understoodAs: string[];
   notes: string[];
+  /** For a vague question read as traits: the cars in stock that fit, best first, with the listing words that show why. */
+  fits?: { vehicleId: string; label: string; why: string }[];
 }

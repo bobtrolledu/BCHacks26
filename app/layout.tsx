@@ -24,7 +24,7 @@ const oswald = Oswald({
 const THEME_SCRIPT = `try{if(localStorage.getItem("${THEME_STORAGE_KEY}")!=="light")document.documentElement.classList.add("dark")}catch(e){document.documentElement.classList.add("dark")}`;
 
 export const metadata: Metadata = {
-  title: { default: "Deadstock", template: "%s · Deadstock" },
+  title: { default: "Icarus", template: "%s · Icarus" },
   description: "Turn forgotten dealership conversations and aging inventory into sales opportunities.",
 };
 

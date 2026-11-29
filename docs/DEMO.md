@@ -1,4 +1,4 @@
-# Deadstock demo script
+# Icarus demo script
 
 A repeatable five-minute walkthrough. Everything runs on the seeded demo data. The vehicles are real listings; the customers and conversations are invented.
 
@@ -10,7 +10,7 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data. T
    npm run seed
    ```
 
-2. Start the app and sign in as the manager, `manager@deadstock.demo`. The password is the `DEMO_USER_PASSWORD` value in `.env.local`.
+2. Start the app and sign in as the manager, `manager@icarus.demo`. The password is the `DEMO_USER_PASSWORD` value in `.env.local`.
 
    ```bash
    npm run dev
@@ -34,11 +34,11 @@ A repeatable five-minute walkthrough. Everything runs on the seeded demo data. T
 | 8 | **Insights** | Type your own question. | "A manager asks in plain English; the answer is cards they can act on." |
 | 9 | **Automations** | Click **Run now** on *Dormant lead recovery* twice. | "Follow-up tasks for every dormant customer. Run it twice and it creates nothing new." |
 
-A ready-made customer login also exists: `james@deadstock.demo`, same password, linked to James Miller.
+A ready-made customer login also exists: `james@icarus.demo`, same password, linked to James Miller.
 
 ## Closing line
 
-> Dealerships don't just lose sales because they don't have the right inventory. They lose sales because they forget the right customers. Deadstock gives those opportunities a second life.
+> Dealerships don't just lose sales because they don't have the right inventory. They lose sales because they forget the right customers. Icarus gives those opportunities a second life.
 
 ## Other things worth showing if asked
 
@@ -46,5 +46,5 @@ A ready-made customer login also exists: `james@deadstock.demo`, same password, 
 - **Budget rules:** Greg Novak ("could stretch a bit") is shown the $106,990 Ram TRX with a warning. Helen Brandt ("hard limit" of $100,000) is not shown it at all.
 - **Nothing invented:** Ben Carter said he was "just browsing". His profile has no preferences and he is never matched.
 - **Tenant isolation:** `npm run verify:db` signs in as a second dealership and proves it cannot see or change this one's data.
-- **Manager-only staff:** `maya@deadstock.demo` is a former salesperson; signing in is refused. Her customers now belong to the manager, and the emails she wrote still show her name. Sign in as `manager@northside.demo` to see a record from a former salesperson waiting on the Board for a manager to assign it. A customer login sees only the portal.
+- **Manager-only staff:** `maya@icarus.demo` is a former salesperson; signing in is refused. Her customers now belong to the manager, and the emails she wrote still show her name. Sign in as `manager@northside.demo` to see a record from a former salesperson waiting on the Board for a manager to assign it. A customer login sees only the portal.
 - **Real inventory:** `npm run scrape:inventory` re-captures the public listing; `scripts/seed/data/inventory.json` shows exactly what was kept.

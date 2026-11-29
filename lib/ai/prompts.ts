@@ -47,7 +47,7 @@ Rules:
 - If the facts list is empty, say that the customer has not stated specific preferences yet.
 - No sales language, no adjectives the facts do not support.`;
 
-export const SEARCH_CRITERIA_SYSTEM_PROMPT = `You turn a dealership manager's question about customers into search criteria.
+const SEARCH_CRITERIA_RULES = `You turn a dealership manager's question about customers into search criteria.
 
 Fill in only what the question states. Leave lists empty and numbers null when the question does not mention them.
 
@@ -65,3 +65,21 @@ Fields:
 - exclude_purchased: true if the question says they never purchased, have not bought, or similar.
 - purchase_intent: only if the question asks for a specific intent level (e.g. "high-intent").
 - min_days_since_contact: only if the question gives a period without contact ("not contacted in 60 days" → 60).`;
+
+/**
+ * The search prompt with the traits found in the dealership's stock. A vague
+ * question is read only as a choice from this list, so the reading never
+ * names something the cars don't record.
+ */
+export function searchCriteriaPrompt(catalogue: string): string {
+  return `${SEARCH_CRITERIA_RULES}
+
+Vague questions:
+- reading: only when the question describes vehicles vaguely or informally instead of stating facts ("track car", "something fun for the summer", "a work truck", "a collector car"). Choose the traits from the list below that such a vehicle would have, using their exact ids, 2-6 of them. Mark the defining ones "core" and the merely likely ones "nice". Traits in the same group (engine aspiration, body type…) are alternatives, so pick several there when any of them would do. Don't pick alternatives that together cover nearly every car (naturally aspirated or turbocharged says nothing). Leave reading empty when the question states facts directly.
+- ungrounded: words from a vague question that no listed trait captures ("lightweight", "comfortable"). Never invent a trait for them.
+- Never turn a reading into makes, models, body_types, drivetrains, fuel_types, budget_max or years: those fields are filters and hold only what the question states.
+- For a vague question, write semantic_query as what such a buyer would actually say, and use keywords such buyers would use.
+
+Traits in this dealership's stock (id — label — how many cars — examples from the listings):
+${catalogue || "(no vehicles in stock)"}`;
+}

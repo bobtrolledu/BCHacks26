@@ -2,20 +2,25 @@ import "server-only";
 import { resolveTypedText } from "@/lib/matching/resolve-terms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AiError, embedTexts, generateStructured } from "@/lib/ai/openai";
-import { SEARCH_CRITERIA_SYSTEM_PROMPT } from "@/lib/ai/prompts";
+import { searchCriteriaPrompt } from "@/lib/ai/prompts";
 import { searchCriteriaSchema } from "@/lib/ai/schemas";
 import { normalizeFreeText } from "@/lib/matching/normalize";
+import { catalogueText, type CatalogueEntry } from "@/lib/matching/traits";
+import { loadTraitCatalogue } from "./catalogue";
 import type { Database, Enums } from "@/types/database";
 import {
   describeCriteria, hasStructuredFilters, normalizeCriteria, parseQueryWithRules, type SearchCriteria, type Vocabulary,
 } from "./criteria";
-import { excerptAround, reciprocalRankFusion } from "./fusion";
+import { closeToBest, excerptAround, reciprocalRankFusion } from "./fusion";
 
 type Db = SupabaseClient<Database>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RESULTS = 25;
+/** Similarity below this is never a hit. */
 const MIN_SIMILARITY = 0.3;
+/** How far below the best hit a result may score and still count (see closeToBest). */
+const SIMILARITY_MARGIN = 0.04;
 const POSTPONED_TERMS = ["postpon", "delay", "put off", "hold off", "holding off", "waiting until", "bonus"];
 
 export interface SearchEvidence {
@@ -77,13 +82,18 @@ async function loadVocabulary(db: Db): Promise<Vocabulary> {
   return { makes: [...makes], models: [...models] };
 }
 
-/** Interprets the question with the AI model, falling back to built-in rules if the model is unavailable. */
-export async function interpretQuery(db: Db, query: string): Promise<{ criteria: SearchCriteria; note: string | null }> {
+/**
+ * Interprets the question with the AI model, falling back to built-in rules if
+ * the model is unavailable. Vague questions are read against the traits in
+ * stock; pass the catalogue when it is already loaded.
+ */
+export async function interpretQuery(db: Db, query: string, catalogue?: CatalogueEntry[]): Promise<{ criteria: SearchCriteria; note: string | null }> {
   try {
+    const traits = catalogue ?? await loadTraitCatalogue(db);
     const raw = await generateStructured({
-      schema: searchCriteriaSchema, name: "search_criteria", system: SEARCH_CRITERIA_SYSTEM_PROMPT, user: query,
+      schema: searchCriteriaSchema, name: "search_criteria", system: searchCriteriaPrompt(catalogueText(traits)), user: query,
     });
-    return { criteria: normalizeCriteria(raw, query), note: null };
+    return { criteria: normalizeCriteria(raw, query, new Set(traits.map((entry) => entry.id))), note: null };
   } catch (error) {
     if (!(error instanceof AiError)) throw error;
     console.error("[search.interpret] using rule-based parsing:", error.message);
@@ -96,28 +106,34 @@ export async function interpretQuery(db: Db, query: string): Promise<{ criteria:
   }
 }
 
-/** Customers that satisfy every structured filter. Runs entirely in Postgres. */
-async function structuredCandidates(db: Db, criteria: SearchCriteria): Promise<CandidateRow[]> {
+/**
+ * Customers that satisfy every structured filter. Runs entirely in Postgres.
+ * With scope "customer", only filters about the customer apply (status,
+ * intent, contact, purchased), not what they asked for in a vehicle.
+ */
+async function structuredCandidates(db: Db, criteria: SearchCriteria, scope: "all" | "customer" = "all"): Promise<CandidateRow[]> {
   let query = db
     .from("customer_profiles")
     .select(
       "customer_id, summary, purchase_intent, purchase_timeline, budget_max, customers!inner(id, first_name, last_name, status, lead_status, last_contacted_at, users(full_name))",
     );
 
-  // A named model is more specific than its brand, so it replaces the brand filter.
-  if (criteria.models.length) query = query.overlaps("preferred_models", criteria.models);
-  else if (criteria.makes.length) query = query.overlaps("preferred_makes", criteria.makes);
-  if (criteria.bodyTypes.length) {
-    query = query.overlaps("preferred_body_types", criteria.bodyTypes)
-      // An explicit "no SUVs" always wins over an older or looser interest.
-      .not("excluded_body_types", "ov", `{${criteria.bodyTypes.join(",")}}`);
+  if (scope === "all") {
+    // A named model is more specific than its brand, so it replaces the brand filter.
+    if (criteria.models.length) query = query.overlaps("preferred_models", criteria.models);
+    else if (criteria.makes.length) query = query.overlaps("preferred_makes", criteria.makes);
+    if (criteria.bodyTypes.length) {
+      query = query.overlaps("preferred_body_types", criteria.bodyTypes)
+        // An explicit "no SUVs" always wins over an older or looser interest.
+        .not("excluded_body_types", "ov", `{${criteria.bodyTypes.join(",")}}`);
+    }
+    if (criteria.drivetrains.length) {
+      const allWheel = criteria.drivetrains.some((value) => value === "AWD" || value === "4WD");
+      query = query.overlaps("preferred_drivetrains", allWheel ? [...new Set([...criteria.drivetrains, "AWD", "4WD"])] : criteria.drivetrains);
+    }
+    if (criteria.fuelTypes.length) query = query.overlaps("preferred_fuel_types", criteria.fuelTypes);
+    if (criteria.budgetMax !== null) query = query.or(`budget_max.lte.${criteria.budgetMax},budget_max.is.null`);
   }
-  if (criteria.drivetrains.length) {
-    const allWheel = criteria.drivetrains.some((value) => value === "AWD" || value === "4WD");
-    query = query.overlaps("preferred_drivetrains", allWheel ? [...new Set([...criteria.drivetrains, "AWD", "4WD"])] : criteria.drivetrains);
-  }
-  if (criteria.fuelTypes.length) query = query.overlaps("preferred_fuel_types", criteria.fuelTypes);
-  if (criteria.budgetMax !== null) query = query.or(`budget_max.lte.${criteria.budgetMax},budget_max.is.null`);
   if (criteria.purchaseIntent) query = query.eq("purchase_intent", criteria.purchaseIntent);
   if (criteria.intent === "postponed") {
     query = query.or(POSTPONED_TERMS.map((term) => `purchase_timeline.ilike.%${term}%`).join(","));
@@ -158,9 +174,10 @@ async function semanticHits(db: Db, criteria: SearchCriteria, notes: string[]): 
     min_similarity: MIN_SIMILARITY,
   });
   if (error) throw new Error(`Semantic search failed: ${error.message}`);
-  if (data.length === 0) return [];
+  const close = closeToBest(data, MIN_SIMILARITY, SIMILARITY_MARGIN);
+  if (close.length === 0) return [];
 
-  const conversationIds = data.filter((row) => row.content_type === "conversation").map((row) => row.source_id);
+  const conversationIds = close.filter((row) => row.content_type === "conversation").map((row) => row.source_id);
   const owners = new Map<string, string>();
   if (conversationIds.length) {
     const { data: rows, error: ownerError } = await db.from("conversations").select("id, customer_id").in("id", conversationIds);
@@ -168,7 +185,7 @@ async function semanticHits(db: Db, criteria: SearchCriteria, notes: string[]): 
     for (const row of rows) owners.set(row.id, row.customer_id);
   }
 
-  return data.flatMap((row): TextHit[] => {
+  return close.flatMap((row): TextHit[] => {
     if (row.content_type === "customer_profile") return [{ customerId: row.source_id, conversationId: null, content: row.content }];
     const customerId = owners.get(row.source_id);
     return customerId ? [{ customerId, conversationId: row.source_id, content: row.content }] : [];
@@ -237,24 +254,37 @@ async function preferenceEvidence(db: Db, criteria: SearchCriteria, customerIds:
  * Hybrid customer search: structured filters decide who qualifies, while
  * meaning (vectors) and keywords decide the order and supply evidence.
  */
-export async function runCustomerSearch(db: Db, criteria: SearchCriteria, query: string, notes: string[] = []): Promise<SearchResponse> {
+export async function runCustomerSearch(
+  db: Db, criteria: SearchCriteria, query: string, notes: string[] = [],
+  /** Customers linked to the question through a car that fits its reading, with that car's fit (0–1). They qualify and rank first. */
+  linked: ReadonlyMap<string, number> = new Map(),
+): Promise<SearchResponse> {
   const filtered = hasStructuredFilters(criteria);
-  const [candidates, semantic, keyword] = await Promise.all([
+  const [candidates, customerLevel, semantic, keyword] = await Promise.all([
     structuredCandidates(db, criteria),
+    // A car that fits the question already meets its vehicle filters ("RWD under $200,000"), so customers linked
+    // through one only need to pass the filters about the customer, even if they never said "RWD" themselves.
+    filtered && linked.size ? structuredCandidates(db, criteria, "customer") : Promise.resolve([]),
     semanticHits(db, criteria, notes),
     keywordHits(db, criteria),
   ]);
+  const linkedRows = (filtered ? customerLevel : candidates).filter((row) => linked.has(row.customer_id));
 
-  const candidateById = new Map(candidates.map((row) => [row.customer_id, row]));
+  const candidateById = new Map([...candidates, ...linkedRows].map((row) => [row.customer_id, row]));
   const scores = reciprocalRankFusion([semantic.map((hit) => hit.customerId), keyword.map((hit) => hit.customerId)]);
 
   // With filters: everyone who passes them qualifies, ordered by text relevance.
   // Without filters: only customers the text search actually found qualify.
-  const qualifying = filtered ? candidates : candidates.filter((row) => scores.has(row.customer_id));
+  // A vague question's reading also qualifies customers who match a car that fits it.
+  const qualifying = filtered ? [...candidateById.values()] : candidates.filter((row) => scores.has(row.customer_id) || linked.has(row.customer_id));
   const intentRank = { high: 0, medium: 1, low: 2 } as const;
   const ranked = [...qualifying].sort((a, b) => {
+    // Customers who said it in their own words ("It's mainly for track days") come first, in text relevance order;
+    // then customers linked through a car that fits the reading, best fit first.
     const difference = (scores.get(b.customer_id) ?? 0) - (scores.get(a.customer_id) ?? 0);
     if (difference !== 0) return difference;
+    const byFit = (linked.get(b.customer_id) ?? 0) - (linked.get(a.customer_id) ?? 0);
+    if (byFit !== 0) return byFit;
     const byIntent = (a.purchase_intent ? intentRank[a.purchase_intent] : 3) - (b.purchase_intent ? intentRank[b.purchase_intent] : 3);
     if (byIntent !== 0) return byIntent;
     return (b.customers.last_contacted_at ?? "").localeCompare(a.customers.last_contacted_at ?? "");

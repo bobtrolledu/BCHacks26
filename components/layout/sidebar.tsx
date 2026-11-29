@@ -30,7 +30,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r bg-sidebar p-4 text-sidebar-foreground md:flex">
       <Link href="/" className="px-3 font-heading text-xl font-semibold uppercase tracking-[0.3em]">
-        Deadstock
+        Icarus
       </Link>
       <Suspense fallback={<NavSkeleton />}>
         <SidebarNav />

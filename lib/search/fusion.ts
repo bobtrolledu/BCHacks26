@@ -18,6 +18,18 @@ export function reciprocalRankFusion(lists: string[][], k = 60): Map<string, num
   return scores;
 }
 
+/**
+ * Keeps only the results close to the best one. Every conversation in a car
+ * dealership is somewhat similar to every car question, so a fixed floor alone
+ * lets in nearly everything; what separates a real hit is how near it is to
+ * the top result. Assumes `rows` is sorted best first.
+ */
+export function closeToBest<T extends { similarity: number }>(rows: T[], floor: number, margin: number): T[] {
+  if (rows.length === 0) return rows;
+  const cutoff = Math.max(floor, rows[0].similarity - margin);
+  return rows.filter((row) => row.similarity >= cutoff);
+}
+
 /** A short excerpt of `content` centred on the first matching keyword, cut at word boundaries. */
 export function excerptAround(content: string, keywords: string[], maxLength = 220): string {
   const flat = content.replace(/\s+/g, " ").trim();

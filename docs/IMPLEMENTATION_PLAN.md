@@ -1,6 +1,6 @@
-# Deadstock Implementation Plan
+# Icarus Implementation Plan
 
-This plan turns the Deadstock roadmap into concrete build steps. It settles the architecture questions up front, so each phase can be built and checked without stopping to redesign anything.
+This plan turns the Icarus roadmap into concrete build steps. It settles the architecture questions up front, so each phase can be built and checked without stopping to redesign anything.
 
 **Core demo:** a dormant customer (James Miller) who wanted an AWD performance sedan three months ago is found with a natural-language search, matched to a newly arrived BMW M340i xDrive, shown with evidence quoted from his original conversation, and turned into a follow-up opportunity for a salesperson.
 
@@ -39,6 +39,9 @@ Decisions made during the build that differ from the original plan below:
 - **D40:** Matching stays a weighted sum (relevance 35, meaning 30, budget 15, year 10, specs 10; readiness is a separate tie-break, not part of the fit). Reciprocal rank fusion was considered and kept only for search, where it merges ranked lists; matching scores pairs, and a weighted sum explains itself factor by factor. When there are no embeddings the meaning factor is left out and the rest rescaled, never guessed. Screens show tier words (Strong, Good, Possible match), not numbers.
 - **D41:** The Match map is one page with three views (per customer, all matches, vector map) reading the same `lib/matching/service.ts` as Insights, so the two never disagree. The vector map projects the existing embeddings with PCA (deterministic, no new library). The plan's separate `embed:missing` script became a `--missing-only` flag on `process:all`, so there is one embedding pipeline.
 - **D42:** Insights questions read vehicle age: explicit years, decades ("1960s") and age words ("classic", "vintage": 30+ years old; "antique": 45+; set in `VEHICLE_AGE_WORDS`). Whatever a question says about vehicles (brand, model, type, drivetrain, fuel, price, years) now limits the answer: a demand question ranks only those vehicles, a customer question's best matches are only those vehicles, and the cards below follow the same filter. Before, "vintage cars with the most customer matches" ranked every match and answered with a 2020 C-Class.
+- **D43:** Every vehicle in the demo inventory has at least one matching customer. 25 background customers were added (45 in total, replacing D37's 20), each asking about vehicles no one else wanted, so the Match map and Insights have no unmatched stock. `verify:db` and the smoke test check the new counts.
+- **D44:** Vague questions ("track car") are read by the AI into a plain interpretation, a concrete search text, keywords, and hinted body types and drivetrains, shown as "Read as" in Understood as. Hints only order results; filters come solely from what the question states. Meaning matches must also score within 0.04 of the best hit (0.05 on the shop page), because every car conversation is somewhat similar to every car question and the fixed 0.3 floor let in about half the customers.
+- **D45:** Vague questions are read as vehicle traits instead of the AI's own words (replacing D44's free-text interpretation and hints). `lib/matching/traits.ts` derives traits (aspiration, engine layout, fuel grade, transmission, trim character, body, drivetrain, era, price and mileage bands) from the listing columns; facets a listing doesn't describe are unknown, not "no". The AI picks from the traits in the dealership's stock and code drops anything else. Cars fit when they meet 60% of the checkable reading; customers qualify through their own words or a strong match on a fitting car. Linked customers only need to pass the question's customer filters (status, purchased, intent, contact), since a fitting car already meets its vehicle filters. The reading travels in the answer link (`reading=`), so each card says which traits its car has. Traits are derived per question with no migration; see `docs/GROUNDED_QUESTIONS_PLAN.md`. D44's close-to-best similarity rule stays.
 
 ## 0. Current state and prerequisites
 
@@ -64,7 +67,7 @@ These choices fill gaps or resolve conflicts in the roadmap. Each one is final u
 
 | # | Decision | Reason |
 |---|----------|--------|
-| D1 | The Next.js app lives at the **repo root** (`BCHacks26/`), not in a nested `deadstock/` folder | One package, simpler Vercel deploy |
+| D1 | The Next.js app lives at the **repo root** (`BCHacks26/`), not in a nested `icarus/` folder | One package, simpler Vercel deploy |
 | D2 | Use a **hosted Supabase** project. Apply migrations with `npx supabase db push` and generate types with `npx supabase gen types` | No Docker on this machine |
 | D3 | `public.users.id` **is** `auth.users.id` (1:1 foreign key). Roles: `manager`, `salesperson` | Avoids two separate identities |
 | D4 | Add **4 tables** to the 13 in the roadmap: `conversation_extractions`, `customer_preferences`, `opportunity_evidence`, `notifications` | Schema rules 5–7 call for preference provenance and evidence stored as rows with foreign keys, and automations need somewhere to put "notify salesperson" |

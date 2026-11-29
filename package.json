@@ -1,5 +1,5 @@
 {
-  "name": "deadstock",
+  "name": "icarus",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -16,6 +16,7 @@
     "smoke": "tsx --conditions=react-server scripts/smoke.ts",
     "process:all": "tsx --conditions=react-server scripts/process-all.ts",
     "eval:extraction": "tsx --conditions=react-server scripts/eval-extraction.ts",
+    "eval:vague": "tsx --conditions=react-server scripts/eval-vague.ts",
     "test:e2e": "npm run seed && npm run smoke && npm run seed",
     "scrape:inventory": "tsx --conditions=react-server scripts/scrape-inventory.ts",
     "retire:salespeople": "tsx --conditions=react-server scripts/retire-salespeople.ts",

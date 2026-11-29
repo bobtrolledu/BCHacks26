@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { excerptAround, reciprocalRankFusion } from "./fusion";
+import { closeToBest, excerptAround, reciprocalRankFusion } from "./fusion";
 
 describe("reciprocalRankFusion", () => {
   it("ranks items found by several lists above items found by one", () => {
@@ -26,5 +26,18 @@ describe("excerptAround", () => {
     expect(excerpt.startsWith("…")).toBe(true);
     expect(excerpt.endsWith("…")).toBe(true);
     expect(excerpt.length).toBeLessThanOrEqual(125);
+  });
+});
+
+describe("closeToBest", () => {
+  const rows = [0.42, 0.41, 0.36, 0.33, 0.31, 0.2].map((similarity, index) => ({ id: `c${index}`, similarity }));
+
+  it("keeps only results near the best one", () => {
+    expect(closeToBest(rows, 0.3, 0.04).map((row) => row.id)).toEqual(["c0", "c1"]);
+  });
+
+  it("never keeps anything below the floor", () => {
+    expect(closeToBest(rows.slice(4), 0.3, 0.5).map((row) => row.id)).toEqual(["c4"]);
+    expect(closeToBest([], 0.3, 0.04)).toEqual([]);
   });
 });

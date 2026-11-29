@@ -19,7 +19,7 @@ export type ShopperProfile = z.infer<typeof shopperProfileSchema>;
 export const EMPTY_SHOPPER_PROFILE: ShopperProfile = { needs: "", maxPrice: null, bodyType: null, drivetrain: null };
 
 /** Where the shop page leaves an unsaved profile for the sign-up flow to pick up (browser session storage). */
-export const SHOPPER_DRAFT_KEY = "deadstock-shopper-draft";
+export const SHOPPER_DRAFT_KEY = "icarus-shopper-draft";
 
 /** Text that represents the shopper's needs for semantic (meaning-based) matching. */
 export function shopperEmbeddingText(profile: ShopperProfile): string {

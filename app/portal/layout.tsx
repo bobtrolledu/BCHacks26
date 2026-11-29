@@ -17,7 +17,7 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
     <div className="flex min-h-screen flex-col">
       <header className="border-b bg-sidebar">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
-          <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em]">Deadstock</span>
+          <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em]">Icarus</span>
           <Suspense fallback={null}>
             <DealershipName />
           </Suspense>

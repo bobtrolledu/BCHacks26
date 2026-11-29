@@ -44,7 +44,7 @@ describe("parseQueryWithRules", () => {
 describe("normalizeCriteria", () => {
   it("standardizes model output and drops unknown values", () => {
     const criteria = normalizeCriteria({
-      intent: "customer_search", semantic_query: "", keywords: ["x", "M340i"], makes: ["bmw"], models: ["M340i"],
+      intent: "customer_search", semantic_query: "", reading: [{ trait: "made_up", importance: "core" }], ungrounded: [], keywords: ["x", "M340i"], makes: ["bmw"], models: ["M340i"],
       body_types: ["Crossover", "hovercraft"], drivetrains: ["all-wheel drive"], fuel_types: ["EV"], features: ["Heated Seats"],
       budget_max: 0, year_min: null, year_max: null, customer_statuses: ["dormant", "dormant"], exclude_purchased: true, purchase_intent: null, min_days_since_contact: 60.4,
     }, "original question");
@@ -53,6 +53,35 @@ describe("normalizeCriteria", () => {
       fuelTypes: ["electric"], features: ["heated seats"], budgetMax: null, statuses: ["dormant"], minDaysSinceContact: 60, parsedBy: "ai",
     });
     expect(describeCriteria(criteria)).toEqual(expect.arrayContaining(["Brand: BMW", "Type: SUV", "Has not purchased"]));
+  });
+});
+
+describe("vague questions", () => {
+  const raw = {
+    intent: "customer_search" as const, semantic_query: "I want something quick for track days", keywords: ["track days"],
+    reading: [
+      { trait: "twin_turbo", importance: "core" as const }, { trait: "supercharged", importance: "core" as const },
+      { trait: "manual", importance: "nice" as const }, { trait: "lightweight_chassis", importance: "core" as const },
+      { trait: "manual", importance: "nice" as const },
+    ],
+    ungrounded: ["lightweight", " "],
+    makes: [], models: [], body_types: [], drivetrains: [], fuel_types: [], features: [], budget_max: null, year_min: null, year_max: null,
+    customer_statuses: [], exclude_purchased: false, purchase_intent: null, min_days_since_contact: null,
+  };
+  const inStock = new Set(["twin_turbo", "supercharged", "manual", "body_coupe"]);
+
+  it("keeps only traits that exist in stock and adds no filters", () => {
+    const criteria = normalizeCriteria(raw, "track car", inStock);
+    expect(criteria.reading.map((pick) => pick.trait)).toEqual(["twin_turbo", "supercharged", "manual"]);
+    expect(criteria.ungrounded).toEqual(["lightweight"]);
+    expect(criteria.keywords).toEqual(["track days", "track"]);
+    expect(hasStructuredFilters(criteria)).toBe(false);
+    expect(describeCriteria(criteria)).toEqual(["Read as: Twin-turbo engine or Supercharged engine · Manual transmission"]);
+  });
+
+  it("reads nothing when no catalogue is given, and the built-in rules never read", () => {
+    expect(normalizeCriteria(raw, "track car").reading).toEqual([]);
+    expect(parseQueryWithRules("track car", { makes: [], models: [] }).reading).toEqual([]);
   });
 });
 
@@ -101,7 +130,7 @@ describe("vehicle age in questions", () => {
 
   it("uses the model's years, and age words when the model gives none", () => {
     const raw = {
-      intent: "vehicle_demand" as const, semantic_query: "", keywords: [], makes: [], models: [], body_types: [], drivetrains: [], fuel_types: [],
+      intent: "vehicle_demand" as const, semantic_query: "", reading: [], ungrounded: [], keywords: [], makes: [], models: [], body_types: [], drivetrains: [], fuel_types: [],
       features: [], budget_max: null, customer_statuses: [], exclude_purchased: false, purchase_intent: null, min_days_since_contact: null,
     };
     expect(normalizeCriteria({ ...raw, year_min: 1960, year_max: 1969 }, "sixties cars")).toMatchObject({ yearMin: 1960, yearMax: 1969 });

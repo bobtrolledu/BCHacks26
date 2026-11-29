@@ -3,6 +3,7 @@ import { AiError, embedTexts } from "@/lib/ai/openai";
 import { cosine } from "@/lib/matching/run";
 import { scorePair } from "@/lib/matching/score";
 import { resolveTypedText } from "@/lib/matching/resolve-terms";
+import { closeToBest } from "@/lib/search/fusion";
 import { buildPreferenceStatements } from "@/lib/portal/statements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { shopperEmbeddingText, toPortalPreferences, type ShopperProfile } from "./profile";
@@ -11,6 +12,8 @@ import { shopperEmbeddingText, toPortalPreferences, type ShopperProfile } from "
 const MIN_SCORE = 50;
 /** When a shopper's words name nothing concrete, vehicles are ranked by meaning alone above this similarity. */
 const MIN_SIMILARITY = 0.25;
+/** Meaning-only results must score within this of the closest vehicle (see closeToBest). */
+const SIMILARITY_MARGIN = 0.05;
 const MAX_RESULTS = 24;
 const MAX_REASONS = 3;
 
@@ -88,11 +91,10 @@ export async function recommendVehicles(profile: ShopperProfile): Promise<ShopRe
 
   // Nothing concrete was stated (no type, brand, drivetrain or fuel): fall back to meaning alone, within any budget given.
   if (scored.length === 0 && statements.every((statement) => statement.category === "budget_max") && similarities) {
-    const byMeaning = vehicles
+    const byMeaning = closeToBest(vehicles
       .filter((vehicle) => profile.maxPrice === null || vehicle.price <= profile.maxPrice)
       .map((vehicle) => ({ vehicle, similarity: similarities.get(vehicle.id) ?? 0 }))
-      .filter((entry) => entry.similarity >= MIN_SIMILARITY)
-      .sort((a, b) => b.similarity - a.similarity);
+      .sort((a, b) => b.similarity - a.similarity), MIN_SIMILARITY, SIMILARITY_MARGIN);
     return { vehicles: byMeaning.slice(0, MAX_RESULTS).map((entry) => toShopVehicle(entry.vehicle, null, ["Close to what you described."])), usedSemantic: true, readAs: resolved.readAs };
   }
 

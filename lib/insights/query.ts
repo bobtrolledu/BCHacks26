@@ -2,6 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { daysSince, formatMoney } from "@/lib/format";
 import { computeMatches, type MatchRecord } from "@/lib/matching/run";
+import { MATCH_THRESHOLDS } from "@/lib/matching/weights";
+import { explainFit, fitsReading, traitFit, type TraitFit } from "@/lib/matching/traits";
+import { loadTraitCatalogue, loadVehicleTraits } from "@/lib/search/catalogue";
 import { describeCriteria, hasVehicleFilters, vehicleFits, type SearchCriteria } from "@/lib/search/criteria";
 import { interpretQuery, runCustomerSearch } from "@/lib/search/hybrid";
 import type { Database } from "@/types/database";
@@ -10,6 +13,7 @@ import type { InsightQueryResponse, InsightResult } from "./types";
 type Db = SupabaseClient<Database>;
 
 const MAX_LISTED = 15;
+const MAX_FITS = 8;
 
 /** "Which vehicles have the most interested customers?" answered from live matches. */
 function vehicleDemandResult(matches: MatchRecord[], pairs: Set<string>, query: string): InsightResult {
@@ -57,9 +61,27 @@ function vehicleDemandResult(matches: MatchRecord[], pairs: Set<string>, query: 
  * database queries and the deterministic matcher.
  */
 export async function answerInsightQuery(db: Db, query: string, presetCriteria?: SearchCriteria): Promise<InsightQueryResponse> {
-  const interpreted = presetCriteria ? { criteria: presetCriteria, note: null } : await interpretQuery(db, query);
+  const vehicleTraits = await loadVehicleTraits(db);
+  const interpreted = presetCriteria
+    ? { criteria: presetCriteria, note: null }
+    : await interpretQuery(db, query, await loadTraitCatalogue(db, vehicleTraits));
   const criteria: SearchCriteria = { ...interpreted.criteria };
   const notes = interpreted.note ? [interpreted.note] : [];
+  const reading = criteria.reading ?? [];
+  const ungrounded = (criteria.ungrounded ?? []).map((word) => `"${word}"`);
+  if (ungrounded.length) {
+    const list = ungrounded.length === 1 ? ungrounded[0] : `${ungrounded.slice(0, -1).join(", ")} and ${ungrounded.at(-1)}`;
+    notes.push(`${list} ${ungrounded.length === 1 ? "isn't" : "aren't"} recorded for our cars, so ${ungrounded.length === 1 ? "it was" : "they were"} left out of the reading.`);
+  }
+
+  // A vague question read as traits: score every car in stock against the reading.
+  const fitByVehicle = new Map<string, TraitFit>();
+  if (reading.length) {
+    for (const [vehicleId, derived] of vehicleTraits) {
+      const fit = traitFit(derived, reading);
+      if (fitsReading(fit)) fitByVehicle.set(vehicleId, fit);
+    }
+  }
 
   const [allMatches, opportunities] = await Promise.all([
     computeMatches(db),
@@ -67,18 +89,37 @@ export async function answerInsightQuery(db: Db, query: string, presetCriteria?:
   ]);
   if (opportunities.error) throw new Error(`Could not load opportunities: ${opportunities.error.message}`);
   const pairs = new Set(opportunities.data.map((row) => `${row.customer_id}:${row.vehicle_id}`));
-  // Only vehicles the question is about count: "vintage cars with the most matches" ranks vintage cars.
-  const matches = allMatches.filter((match) => vehicleFits(criteria, match.vehicle));
+  // Only vehicles the question is about count: "vintage cars with the most matches" ranks vintage cars,
+  // and "track car" only the cars whose recorded traits fit the reading.
+  const matches = allMatches.filter((match) => vehicleFits(criteria, match.vehicle) && (!reading.length || fitByVehicle.has(match.vehicle.id)));
+  const readingParts = reading.length ? [`${fitByVehicle.size} ${fitByVehicle.size === 1 ? "car" : "cars"} in stock fit`] : [];
+  const fits = reading.length ? fitList(fitByVehicle, allMatches, matches) : undefined;
 
   if (criteria.intent === "vehicle_demand") {
-    return { query, criteria, understoodAs: [...describeCriteria(criteria), "Vehicles ranked by number of matching customers"], notes, result: vehicleDemandResult(matches, pairs, query) };
+    return {
+      query, criteria, understoodAs: [...describeCriteria(criteria), ...readingParts, "Vehicles ranked by number of matching customers"],
+      notes, result: { ...vehicleDemandResult(matches, pairs, query), reading: reading.length ? reading : undefined }, fits,
+    };
   }
 
   if (criteria.intent === "dormant_matches" && !criteria.statuses.includes("dormant")) criteria.statuses = [...criteria.statuses, "dormant"];
-  const search = await runCustomerSearch(db, criteria, query, notes);
+  // Customers with a good match on a car that fits the reading qualify even when their own words never say it.
+  const linked = new Map<string, number>();
+  if (reading.length) {
+    // Only strong matches link: a brand-only "good" match (a Corvette buyer and a Chevrolet truck) says little about what they'd want.
+    for (const match of matches) {
+      if (match.result.score < MATCH_THRESHOLDS.strong) continue;
+      linked.set(match.customer.id, Math.max(linked.get(match.customer.id) ?? 0, fitByVehicle.get(match.vehicle.id)?.fit ?? 0));
+    }
+  }
+  const search = await runCustomerSearch(db, criteria, query, notes, linked);
 
   const bestMatch = new Map<string, MatchRecord>();
   for (const match of matches) if (!bestMatch.has(match.customer.id)) bestMatch.set(match.customer.id, match);
+  // Someone found by their own words ("track days") still shows their best car, even if it doesn't fit the reading.
+  if (reading.length) {
+    for (const match of allMatches) if (!bestMatch.has(match.customer.id) && vehicleFits(criteria, match.vehicle)) bestMatch.set(match.customer.id, match);
+  }
 
   // "Who matches current inventory" only makes sense for customers with a live match.
   const found = criteria.intent === "dormant_matches" ? search.results.filter((result) => bestMatch.has(result.customerId)) : search.results;
@@ -95,14 +136,17 @@ export async function answerInsightQuery(db: Db, query: string, presetCriteria?:
     relatedVehicles.set(match.vehicle.id, { match, count: (entry?.count ?? 0) + 1 });
   }
 
-  const understoodAs = [...describeCriteria(criteria), ...(criteria.intent === "dormant_matches" ? ["Matches a vehicle in stock"] : [])];
+  const understoodAs = [...describeCriteria(criteria), ...readingParts, ...(criteria.intent === "dormant_matches" ? ["Matches a vehicle in stock"] : [])];
   const people = (count: number) => `${count} ${count === 1 ? "customer" : "customers"}`;
 
   const result: InsightResult = {
     category: "query",
     title: query,
     about: "customers",
-    cardVehicleIds: hasVehicleFilters(criteria) ? [...new Set(matches.map((match) => match.vehicle.id))] : undefined,
+    reading: reading.length ? reading : undefined,
+    cardVehicleIds: hasVehicleFilters(criteria) || reading.length
+      ? [...new Set([...matches.map((match) => match.vehicle.id), ...withMatch.map((item) => bestMatch.get(item.customerId)!.vehicle.id)])]
+      : undefined,
     summary: found.length === 0
       ? "No customers on record match this question."
       : `${people(found.length)} ${found.length === 1 ? "matches" : "match"}. ${withMatch.length === 0 ? "None of them match a vehicle in stock right now." : `${withMatch.length} of them ${withMatch.length === 1 ? "matches" : "match"} a vehicle in stock right now.`}`,
@@ -141,5 +185,17 @@ export async function answerInsightQuery(db: Db, query: string, presetCriteria?:
           : "No current inventory fits these customers. Save this insight to be reminded when that changes.",
   };
 
-  return { query, criteria, understoodAs, notes: search.notes, result };
+  return { query, criteria, understoodAs, notes: search.notes, result, fits };
+}
+
+/** The cars that fit a reading, best fit first and then most matched, each with the listing words that show why. */
+function fitList(fitByVehicle: Map<string, TraitFit>, allMatches: MatchRecord[], matches: MatchRecord[]): InsightQueryResponse["fits"] {
+  const labels = new Map(allMatches.map((match) => [match.vehicle.id, match.vehicle.label]));
+  const buyers = new Map<string, number>();
+  for (const match of matches) buyers.set(match.vehicle.id, (buyers.get(match.vehicle.id) ?? 0) + 1);
+  return [...fitByVehicle]
+    .filter(([vehicleId]) => labels.has(vehicleId))
+    .sort(([a, fitA], [b, fitB]) => (fitB.fit ?? 0) - (fitA.fit ?? 0) || (buyers.get(b) ?? 0) - (buyers.get(a) ?? 0))
+    .slice(0, MAX_FITS)
+    .map(([vehicleId, fit]) => ({ vehicleId, label: labels.get(vehicleId)!, why: explainFit(fit) }));
 }

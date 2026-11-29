@@ -35,6 +35,8 @@ export const SEARCH_INTENTS = ["customer_search", "vehicle_demand", "dormant_mat
 export const searchCriteriaSchema = z.object({
   intent: z.enum(SEARCH_INTENTS),
   semantic_query: z.string(),
+  reading: z.array(z.object({ trait: z.string(), importance: z.enum(["core", "nice"]) })),
+  ungrounded: z.array(z.string()),
   keywords: z.array(z.string()),
   makes: z.array(z.string()),
   models: z.array(z.string()),

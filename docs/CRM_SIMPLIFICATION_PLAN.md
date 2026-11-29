@@ -38,7 +38,7 @@ A first pass over the repository (branch `phase-10-portal-simplify`, commit `855
 | Alerts | **The saved-alerts feature was removed in Phase 10** (page, API, dialog). The `customer_alerts` table remains. The notification bell in the top bar still works | The brief says to keep Alerts accessible. Decision needed (see "Open decisions") |
 | Automations | `/admin/automations`, reached from the account menu: three rule cards and a run-history table | Keep; simplify the history table; add to the sidebar |
 | Settings | No settings page exists. Automations is the only settings-like page | "Settings and history" means the Automations page and the conversation history on a customer profile |
-| Tests | 80 unit tests (`npm test`), 23 database checks (`npm run verify:db`), about 150 end-to-end checks (`npm run test:e2e`). Many end-to-end checks sign in as the salesperson `maya@deadstock.demo` | Those checks are rewritten in step 7.1 |
+| Tests | 80 unit tests (`npm test`), 23 database checks (`npm run verify:db`), about 150 end-to-end checks (`npm run test:e2e`). Many end-to-end checks sign in as the salesperson `maya@icarus.demo` | Those checks are rewritten in step 7.1 |
 
 ---
 
@@ -105,7 +105,7 @@ No redesign starts until this phase is done.
    - The seed still creates the three former salespeople, so the demo history keeps its real authors (outbound emails are signed "Maya Chen").
    - The seed then runs the same reassignment as 2.2 and disables those logins, so a fresh demo already looks like a migrated dealership.
    - Add one extra manager to the second demo dealership ("Northside") with one salesperson-owned customer, so the "several managers" case appears in the demo and in tests.
-4. **Login instructions:** update `README.md`, `docs/DEMO.md` and the login page. Only `manager@deadstock.demo` (staff) and `james@deadstock.demo` (customer) are listed.
+4. **Login instructions:** update `README.md`, `docs/DEMO.md` and the login page. Only `manager@icarus.demo` (staff) and `james@icarus.demo` (customer) are listed.
 5. **Tests:** see Phase 7.
 
 **Done when:** a former salesperson cannot sign in, every demo record has a manager owner or an open review row, and customer sign-in still works.
@@ -259,7 +259,7 @@ Fix anything that scrolls the page sideways or hides a control.
   - conversation authors are unchanged;
   - running the reassignment twice changes nothing.
 - **End-to-end** (`npm run test:e2e`), rewritten for manager-only staff:
-  - replace every `maya@deadstock.demo` session with the manager, and add checks that a former salesperson cannot sign in or call an API;
+  - replace every `maya@icarus.demo` session with the manager, and add checks that a former salesperson cannot sign in or call an API;
   - add the Board persistence check (3.3), the Insights create/open and double-click checks (4.2), inventory cards, the Alerts and Automations pages, and the `/admin` and `/customers/matches` redirects;
   - keep every portal and shop check unchanged, to prove customer accounts still work.
 
@@ -271,7 +271,7 @@ Fix anything that scrolls the page sideways or hides a control.
 
 | # | Check | How |
 |---|---|---|
-| 1 | Manager sign-in opens Board | Sign in as `manager@deadstock.demo` |
+| 1 | Manager sign-in opens Board | Sign in as `manager@icarus.demo` |
 | 2 | Board and Insights are the first two sidebar items | Look at the sidebar and mobile nav |
 | 3 | Drag-and-drop works | Drag a card by mouse; then by keyboard |
 | 4 | Stage persists after refresh | Reload after the drag |

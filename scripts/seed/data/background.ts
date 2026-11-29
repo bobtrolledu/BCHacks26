@@ -159,6 +159,33 @@ const specs: Spec[] = [
   { name: ["Thomas", "Reid"], assignedTo: "sofia", daysAgo: 12, channel: "email", body: "suv", drivetrain: "AWD", vehicles: [["Mercedes-Benz", "G-Class"]], budget: 270000, useCase: "the cabin road", intent: "medium", outcome: "talks" },
   { name: ["Lucas", "Martin"], assignedTo: "daniel", daysAgo: 55, channel: "email", body: "truck", drivetrain: "4x4", vehicles: [["Ram", "1500"]], budget: 110000, intent: "medium", outcome: "returned" },
   { name: ["Henry", "Clarke"], assignedTo: "maya", daysAgo: 118, channel: "email", body: "coupe", vehicles: [["Porsche", "911"]], budget: 320000, intent: "low", outcome: "dormant", scenario: "S11" },
+
+  // Inventory coverage: someone has asked about every vehicle on the lot, so each one has at least one match.
+  { name: ["Oliver", "Grant"], assignedTo: "maya", daysAgo: 41, channel: "email", body: "coupe", vehicles: [["Aston Martin", "Vanquish"]], budget: 100000, intent: "medium", outcome: "waiting" },
+  { name: ["Mia", "Kowalski"], assignedTo: "daniel", daysAgo: 63, channel: "sms", body: "convertible", vehicles: [["Audi", "R8"]], budget: 150000, useCase: "summer weekends", intent: "low", outcome: "dormant" },
+  { name: ["Ryan", "Patel"], assignedTo: "sofia", daysAgo: 16, channel: "email", body: "sedan", vehicles: [["BMW", "M3"]], budget: 100000, intent: "high", timeline: "in the next month", outcome: "hot" },
+  { name: ["Grace", "Liu"], assignedTo: "maya", daysAgo: 22, channel: "email", drivetrain: "AWD", body: "suv", vehicles: [["Cadillac", "Escalade"]], budget: 120000, useCase: "a family of six", intent: "medium", outcome: "returned" },
+  { name: ["Walter", "Briggs"], assignedTo: "daniel", daysAgo: 88, channel: "email", body: "truck", vehicles: [["Chevrolet", "C-10"], ["Chevrolet", "3100"]], budget: 150000, useCase: "car shows", intent: "medium", outcome: "dormant" },
+  { name: ["Dale", "Robertson"], assignedTo: "sofia", daysAgo: 47, channel: "sms", body: "truck", vehicles: [["Chevrolet", "El Camino"], ["Chevrolet", "Silverado"]], budget: 155000, intent: "low", outcome: "waiting" },
+  { name: ["Jake", "Morrison"], assignedTo: "maya", daysAgo: 36, channel: "email", body: "coupe", vehicles: [["Chevrolet", "Camaro"], ["Pontiac", "Firebird"]], budget: 160000, intent: "medium", outcome: "returned" },
+  { name: ["Elena", "Rossi"], assignedTo: "daniel", daysAgo: 29, channel: "email", body: "convertible", vehicles: [["Chevrolet", "Corvette"]], budget: 210000, useCase: "road trips", intent: "medium", outcome: "waiting" },
+  { name: ["Frank", "Dalton"], assignedTo: "sofia", daysAgo: 97, channel: "email", body: "coupe", vehicles: [["Chevrolet", "Corvette"]], budget: 280000, tradeIn: "1985 Corvette", intent: "low", outcome: "dormant" },
+  { name: ["Victor", "Hale"], assignedTo: "manager", daysAgo: 9, channel: "email", vehicles: [["Chevrolet", "Corvette"]], budget: 450000, intent: "high", timeline: "this month", outcome: "talks" },
+  { name: ["Ray", "Sullivan"], assignedTo: "maya", daysAgo: 52, channel: "sms", body: "coupe", vehicles: [["Dodge", "Charger"]], budget: 135000, intent: "medium", outcome: "waiting" },
+  { name: ["Alessandro", "Conti"], assignedTo: "manager", daysAgo: 74, channel: "email", body: "coupe", vehicles: [["Ferrari", "458"]], budget: 1750000, intent: "low", outcome: "dormant" },
+  { name: ["Kyle", "Bishop"], assignedTo: "daniel", daysAgo: 18, channel: "sms", vehicles: [["Ford", "Bronco"]], budget: 135000, useCase: "off-road trails", intent: "high", timeline: "before summer", outcome: "hot" },
+  { name: ["Natalie", "Brooks"], assignedTo: "sofia", daysAgo: 44, channel: "email", vehicles: [["Ford", "Mustang"]], budget: 170000, intent: "medium", outcome: "returned" },
+  { name: ["Curtis", "Wade"], assignedTo: "maya", daysAgo: 66, channel: "sms", body: "suv", vehicles: [["HUMMER", "H2"], ["International", "Harvester"]], budget: 90000, useCase: "hunting trips", intent: "low", outcome: "dormant" },
+  { name: ["Marco", "Bellini"], assignedTo: "manager", daysAgo: 33, channel: "email", vehicles: [["Lamborghini", "Aventador"], ["Lamborghini", "Diablo"]], budget: 1150000, intent: "medium", outcome: "waiting" },
+  { name: ["Sophie", "Laurent"], assignedTo: "sofia", daysAgo: 58, channel: "email", vehicles: [["Lamborghini", "Gallardo"]], budget: 290000, intent: "medium", outcome: "returned" },
+  { name: ["Ian", "MacLeod"], assignedTo: "daniel", daysAgo: 39, channel: "email", vehicles: [["Land Rover", "Defender"]], budget: 185000, useCase: "the ranch", intent: "medium", outcome: "waiting" },
+  { name: ["Rachel", "Green"], assignedTo: "maya", daysAgo: 21, channel: "email", drivetrain: "AWD", body: "suv", vehicles: [["Land Rover", "Range Rover"], ["Land Rover", "Range Rover Sport"]], budget: 55000, intent: "high", timeline: "in the next two weeks", outcome: "hot" },
+  { name: ["Tom", "Hargreaves"], assignedTo: "sofia", daysAgo: 81, channel: "sms", vehicles: [["Lotus", "Elise"], ["Lotus", "Evora"]], budget: 125000, useCase: "track days", intent: "low", outcome: "dormant" },
+  { name: ["Adrian", "Wolfe"], assignedTo: "manager", daysAgo: 14, channel: "email", vehicles: [["McLaren", "570S"], ["McLaren", "650S"], ["McLaren", "750S"]], budget: 450000, intent: "high", timeline: "this quarter", outcome: "talks" },
+  { name: ["Kenji", "Tanaka"], assignedTo: "daniel", daysAgo: 49, channel: "sms", body: "coupe", vehicles: [["Nissan", "300ZX"]], budget: 25000, intent: "medium", outcome: "waiting" },
+  { name: ["Lily", "Harper"], assignedTo: "maya", daysAgo: 70, channel: "email", body: "convertible", vehicles: [["Plymouth", "Prowler"]], budget: 50000, intent: "low", outcome: "dormant" },
+  { name: ["Owen", "Fischer"], assignedTo: "sofia", daysAgo: 25, channel: "email", body: "convertible", vehicles: [["Porsche", "718 Spyder"]], budget: 155000, intent: "medium", outcome: "returned" },
+  { name: ["Charles", "Whitmore"], assignedTo: "manager", daysAgo: 60, channel: "email", body: "coupe", vehicles: [["Porsche", "911"]], budget: 600000, intent: "medium", outcome: "waiting" },
 ];
 
 export const backgroundCustomers: SeedCustomer[] = specs.map((spec, index) => ({

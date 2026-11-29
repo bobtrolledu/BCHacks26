@@ -44,11 +44,11 @@ async function ownershipChecks() {
   const northside = "00000000-0000-4000-8000-000000000002";
 
   const former = createClient<Database>(url, anonKey, { auth: { persistSession: false } });
-  const refused = await former.auth.signInWithPassword({ email: "maya@deadstock.demo", password });
+  const refused = await former.auth.signInWithPassword({ email: "maya@icarus.demo", password });
   expect("a former salesperson cannot sign in", refused.error !== null, refused.error?.code ?? "signed in");
 
   // A salesperson who still holds a session: RLS must show them nothing. Made here, removed at the end.
-  const email = `rls-check-${Date.now()}@deadstock.demo`;
+  const email = `rls-check-${Date.now()}@icarus.demo`;
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw new Error(`create test salesperson: ${created.error.message}`);
   try {
@@ -94,14 +94,14 @@ async function main() {
   const anonCustomers = await anon.from("customers").select("id");
   expect("signed-out request sees no customers", (anonCustomers.data ?? []).length === 0);
 
-  const manager = await signedIn("manager@deadstock.demo");
+  const manager = await signedIn("manager@icarus.demo");
   const customers = await count(manager, "customers");
   const vehicles = await count(manager, "vehicles");
   const conversations = await count(manager, "conversations");
   const opportunities = await count(manager, "opportunities");
-  expect("customers in range 15-30", customers >= 15 && customers <= 30, String(customers));
+  expect("customers in range 40-60", customers >= 40 && customers <= 60, String(customers));
   expect("vehicles in range 40-100", vehicles >= 40 && vehicles <= 100, String(vehicles));
-  expect("conversations in range 50-100", conversations >= 50 && conversations <= 100, String(conversations));
+  expect("conversations in range 100-180", conversations >= 100 && conversations <= 180, String(conversations));
   expect("opportunities in range 10-15", opportunities >= 10 && opportunities <= 15, String(opportunities));
   expect("users visible to manager = 4", (await count(manager, "users")) === 4);
 

@@ -1,10 +1,10 @@
-# Deadstock
+# Icarus
 
-Deadstock turns forgotten dealership conversations and aging inventory into sales opportunities.
+Icarus turns forgotten dealership conversations and aging inventory into sales opportunities.
 
 It reads past customer conversations, works out what each customer wanted, matches them to vehicles in stock right now, and creates follow-up opportunities for salespeople. Every claim it makes links back to the customer's own words.
 
-**The core idea:** James emailed three months ago asking for a sporty AWD sedan under $100,000. Nothing fit, and he was forgotten. Now a Mercedes-AMG C 63 is on the lot. Deadstock finds James, shows why he matches, quotes his original email, and puts the follow-up in front of his salesperson.
+**The core idea:** James emailed three months ago asking for a sporty AWD sedan under $100,000. Nothing fit, and he was forgotten. Now a Mercedes-AMG C 63 is on the lot. Icarus finds James, shows why he matches, quotes his original email, and puts the follow-up in front of his salesperson.
 
 ## What it does
 
@@ -13,7 +13,7 @@ The app has two sides, and each is kept deliberately small.
 **Staff app** (managers are the only staff who sign in)
 
 - **Board** (home page): every open lead as a card in its stage: Dormant, New, Interested, Follow-up Required, In talks. Choose **Sold** on a card to record the purchase and take it off the board. Drag a card to another column to move it; the change is saved at once and put back if saving fails. Keyboard users pick a card up with space and move it with the arrow keys, or use the stage dropdown on the card.
-- **Insights**: ask a question in plain language (or pick an example); nothing is shown until you do. The answer appears as customer–vehicle cards from the matching engine: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" (status, full reasons and the customer's own words) or "Create opportunity" (repeat clicks never make a second one). Words about the vehicles narrow the answer: "vintage cars with the most matches" ranks only cars 30 or more years old, and "customers interested in Chevrolets" shows only Chevrolet matches. Filter the answer by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet; save questions to re-run.
+- **Insights**: ask a question in plain language (or pick an example); nothing is shown until you do. The answer appears as customer–vehicle cards from the matching engine: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" (status, full reasons and the customer's own words) or "Create opportunity" (repeat clicks never make a second one). Words about the vehicles narrow the answer: "vintage cars with the most matches" ranks only cars 30 or more years old, and "customers interested in Chevrolets" shows only Chevrolet matches. Vague questions ("track car", "a work truck") are read as traits the cars actually record (twin-turbo engine, premium fuel, manual, performance trim, coupe…), worked out from each listing's engine, trim and transmission text. "Understood as" shows the reading and how many cars fit, and "Why these cars fit" and a "Fits your question" line on each card quote the listing words behind each one. Facts about the car in the same question ("RWD under $200,000") are met by the car, so buyers of fitting cars count even if they never said them. Words no recorded trait captures are named instead of guessed at. Filter the answer by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet; save questions to re-run.
 - **Match map**: the same matches as Insights, drawn as connections, in three views. *Per customer* (the default) puts one customer against every vehicle in stock: their matches joined by lines, vehicles that came close and what fell short, and every other vehicle with the one reason it was ruled out. *All matches* shows customers and vehicles in two columns with a line for each match (a dozen of each at a time, with **Show more**). *Vector map* places embedded customer profiles and vehicles by meaning, with lines to their matches when one is selected; it shows how many still need an embedding until `npm run embed:missing` has run. Choosing a customer, vehicle or line opens the explanation and the same opportunity action as Insights; the selection is kept in the address so a reload or a shared link shows the same thing.
 - **Customers**: one list with what each customer wants, last contact and stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence.
 - **Inventory**: vehicle cards, oldest first: photo, year, make and model, price, availability (editable) and the customers each one suits. Add vehicles one at a time or by CSV.
@@ -69,7 +69,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
    npm run seed
    ```
 
-   Sign in with `manager@deadstock.demo` (manager) or `james@deadstock.demo` (customer portal). Both use the password you set in `DEMO_USER_PASSWORD`. The seed also creates three former salespeople (`maya@`, `daniel@`, `sofia@deadstock.demo`) so the demo history keeps its authors; their records are moved to the manager and their sign-in is disabled, exactly as `npm run retire:salespeople` does for a real dealership. A second demo dealership, Northside Motors, has two managers (`manager@northside.demo`, `nadia@northside.demo`), so its former salesperson's customer waits on the Board for a manager to assign it.
+   Sign in with `manager@icarus.demo` (manager) or `james@icarus.demo` (customer portal). Both use the password you set in `DEMO_USER_PASSWORD`. The seed also creates three former salespeople (`maya@`, `daniel@`, `sofia@icarus.demo`) so the demo history keeps its authors; their records are moved to the manager and their sign-in is disabled, exactly as `npm run retire:salespeople` does for a real dealership. A second demo dealership, Northside Motors, has two managers (`manager@northside.demo`, `nadia@northside.demo`), so its former salesperson's customer waits on the Board for a manager to assign it.
 
 5. Start the app and open http://localhost:3000:
 
@@ -106,6 +106,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
 | `npm run check:ai` | Confirm the OpenAI key reaches both models |
 | `npm run process:all` | AI extraction for every conversation, rebuild profiles, generate embeddings |
 | `npm run eval:extraction` | Grade AI extraction against the hand-written ground truth |
+| `npm run eval:vague` | Check how vague questions ("track car", "collector car") are read as recorded traits (needs OpenAI) |
 | `npm run embed:missing` | Embed only the profiles, vehicles and conversations that have no embedding yet (needs an OpenAI key) |
 | `npm run compare:matching` | Run the ten matching scenarios against the real inventory and compare with `docs/matching-baseline.json` (`-- --save` saves a new baseline) |
 
@@ -209,6 +210,7 @@ Deploy to Vercel and set the same environment variables as `.env.local`. `vercel
 - Matching only considers vehicles marked available, so Insights has no "include pending" option.
 - The match list on Insights and the Match map is computed in memory per request, like the rest of matching.
 - **Matching by meaning has not been seen working.** Without embeddings, the scorer leaves the meaning factor out and rescales the rest, and the Match map's vector view shows its empty state. Once `npm run embed:missing` runs, both start using the vectors; the vector map's positions are a flat projection (PCA) of 1,536 dimensions, so nearness on it is approximate.
+- Vague questions are only as good as the listing text. Traits come from engine, trim and transmission descriptions; older cars often have short ones ("427 V8"), and anything not described counts as unknown rather than missing. Which traits a phrase implies is the AI's choice, limited to traits in stock; `npm run eval:vague` checks a fixed set of phrases. Traits are derived per question in memory; at a much larger inventory they should be stored in an indexed column.
 - Misspelled brands and models are corrected against the dealership's own stock (pg_trgm). A word is only corrected when one name is clearly closest, so a typo of a brand the dealership does not stock is left as typed.
 
 - **The live AI paths have not been run end to end.** The OpenAI account had no credits during development. Extraction, AI-written summaries, embeddings and AI question parsing are implemented and their contracts are unit-tested, but `npm run process:all` and `npm run eval:extraction` have not completed against the real model. Everything else, including the rule-based fallbacks, is verified.

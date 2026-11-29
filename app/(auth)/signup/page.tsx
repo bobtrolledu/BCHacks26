@@ -23,7 +23,7 @@ export default function SignUpPage() {
       <div className="absolute right-4 top-3"><ThemeToggle /></div>
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="font-heading text-2xl uppercase tracking-[0.3em] text-primary">Deadstock</CardTitle>
+          <CardTitle className="font-heading text-2xl uppercase tracking-[0.3em] text-primary">Icarus</CardTitle>
           <CardDescription>Create a customer account to see vehicles that fit what you want.</CardDescription>
         </CardHeader>
         <CardContent>

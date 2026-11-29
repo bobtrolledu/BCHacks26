@@ -36,4 +36,14 @@ describe("answerHref", () => {
     expect(params.get("ids")).toBe("c1");
     expect(params.get("vehicles")).toBeNull();
   });
+
+  it("keeps a vague question's reading so cards can say why each car fits, and clears an old one", () => {
+    const href = answerHref("/admin/insights", new URLSearchParams("reading=manual:core"), "track car", {
+      about: "customers", customers: [customer("c1")], vehicles: [], cardVehicleIds: ["v1"],
+      reading: [{ trait: "performance_trim", importance: "core" }],
+    });
+    expect(new URL(href, "http://x").searchParams.get("reading")).toBe("performance_trim:core");
+    const plain = answerHref("/admin/insights", new URLSearchParams("reading=manual:core"), "AWD sedans", { about: "customers", customers: [customer("c1")], vehicles: [] });
+    expect(new URL(plain, "http://x").searchParams.get("reading")).toBeNull();
+  });
 });

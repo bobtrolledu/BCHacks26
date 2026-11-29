@@ -7,7 +7,11 @@ import type { MatchPair } from "@/lib/matching/service";
 import { OpportunityAction } from "./opportunity-action";
 
 /** One customer–vehicle pair: who, which car, what it costs, why it fits, and the one thing to do next. The full reasons and evidence are in the opportunity. */
-export function MatchCard({ card }: { card: MatchPair }) {
+export function MatchCard({ card, fitsQuestion }: {
+  card: MatchPair;
+  /** For a vague question read as traits: which of them this car has, with the listing words. */
+  fitsQuestion?: string;
+}) {
   return (
     <Card className="h-full overflow-hidden pt-0">
       <VehiclePhoto imageUrl={card.vehicle.imageUrl} alt={card.vehicle.label} className="aspect-[16/9]">
@@ -23,6 +27,7 @@ export function MatchCard({ card }: { card: MatchPair }) {
           <p className="font-heading text-xl font-medium tabular-nums text-primary">{formatMoney(card.vehicle.price)}</p>
         </div>
         <p className="text-sm text-muted-foreground">{card.summary}</p>
+        {fitsQuestion && <p className="text-xs"><span className="font-medium">Fits your question:</span> <span className="text-muted-foreground">{fitsQuestion}</span></p>}
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           <OpportunityAction
             customerId={card.customer.id} vehicleId={card.vehicle.id} customerName={card.customer.name}

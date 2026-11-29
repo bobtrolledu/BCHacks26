@@ -15,6 +15,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { formatRelative } from "@/lib/format";
 import { MATCH_CARD_PAGE_SIZE, getDealershipMatches, matchFiltersSchema, pageOf } from "@/lib/matching/service";
 import { answerHref } from "@/lib/insights/answer-href";
+import { explainFit, readingFromParam, traitFit } from "@/lib/matching/traits";
+import { loadVehicleTraits } from "@/lib/search/catalogue";
 import type { InsightResult } from "@/lib/insights/types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +38,18 @@ async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) 
     );
   }
   const filters = matchFiltersSchema.parse(params);
-  const { pairs, semanticUsed } = await getDealershipMatches(await createClient(), filters);
+  const db = await createClient();
+  const reading = readingFromParam(params.reading);
+  const [{ pairs, semanticUsed }, vehicleTraits] = await Promise.all([
+    getDealershipMatches(db, filters),
+    reading.length ? loadVehicleTraits(db) : Promise.resolve(null),
+  ]);
+  // A vague question's reading: say on each card which of its traits the car has.
+  const fitsQuestion = (vehicleId: string) => {
+    const derived = vehicleTraits?.get(vehicleId);
+    const why = derived ? explainFit(traitFit(derived, reading)) : "";
+    return why || undefined;
+  };
   const total = pairs.length;
   const cards = pageOf(pairs, filters.page);
   if (cards.length === 0) {
@@ -56,7 +69,7 @@ async function Cards({ searchParams }: { searchParams: Promise<SearchParams> }) 
         {!semanticUsed && " · matched on stated facts only, because no embeddings have been generated yet"}
       </p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => <MatchCard key={`${card.customer.id}:${card.vehicle.id}`} card={card} />)}
+        {cards.map((card) => <MatchCard key={`${card.customer.id}:${card.vehicle.id}`} card={card} fitsQuestion={fitsQuestion(card.vehicle.id)} />)}
       </div>
       <Pagination page={filters.page} pageSize={MATCH_CARD_PAGE_SIZE} total={total} pathname="/admin/insights" searchParams={params} />
     </>

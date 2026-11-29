@@ -5,6 +5,8 @@
  *
  * Run with: npm run smoke   (dev server must be running on BASE_URL)
  */
+import { answerHref } from "@/lib/insights/answer-href";
+import type { InsightResult } from "@/lib/insights/types";
 import { loadEnvConfig } from "@next/env";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/types/database";
@@ -58,7 +60,7 @@ async function send(path: string, method: string, cookie: string, body?: unknown
 /** Customer directory and profile, checked against the seeded scenarios. */
 async function customerIntelligenceChecks(cookie: string) {
   const list = await get("/customers", cookie);
-  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 20"));
+  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 45"));
 
   const search = await get("/customers?q=miller", cookie);
   const jamesId = search.body.match(/\/customers\/([0-9a-f-]{36})/)?.[1];
@@ -270,7 +272,7 @@ async function adminChecks(manager: string) {
     clicks.every((click) => click.status === 200 || click.status === 201) && rows.data?.length === 1
       && new Set(clicks.map((click) => click.json?.id)).size === 1, clicks.map((click) => click.status).join(","));
 
-  type Insight = { result: { count: number; summary: string; suggestedAction: string; customers: { name: string; bestMatch: { label: string } | null }[]; vehicles: { label: string }[]; evidence: { quote: string }[] } };
+  type Insight = { understoodAs: string[]; fits?: { label: string; why: string }[]; result: InsightResult & { count: number; summary: string; suggestedAction: string; customers: { name: string; bestMatch: { label: string } | null }[]; vehicles: { label: string }[]; evidence: { quote: string }[] } };
   const ask = async (query: string) => (await send("/api/insights/query", "POST", manager, { query })).json as unknown as Insight;
 
   const porsche = await ask("Find customers interested in Porsche 911s who never purchased");
@@ -292,6 +294,23 @@ async function adminChecks(manager: string) {
   const cutoff = new Date().getFullYear() - 30;
   const years = vintage.result.vehicles.map((vehicle) => Number(vehicle.label.slice(0, 4)));
   expect("insight: vintage question ranks only vehicles 30+ years old", years.every((year) => year <= cutoff), vintage.result.vehicles.map((vehicle) => vehicle.label).join(", ") || "none");
+  // A vague question is read as traits the cars actually record, and every car shown must say which ones it has.
+  const track = await ask("track car");
+  expect("insight: a vague question is read as recorded traits, with cars that fit and why",
+    track.understoodAs.some((item) => item.startsWith("Read as:")) && (track.fits?.length ?? 0) > 0 && track.fits!.every((fit) => fit.why.length > 0),
+    `${track.understoodAs.join(", ")} — ${track.fits?.[0]?.label}: ${track.fits?.[0]?.why}`);
+  // Smoke runs right after a reseed, which clears embeddings, so keyword order alone decides the top spots here.
+  expect("insight: the customer who said \"track days\" is near the top", track.result.customers.slice(0, 3).some((customer) => customer.name === "Tom Hargreaves"),
+    track.result.customers.slice(0, 3).map((customer) => customer.name).join(", "));
+  const cardsPage = await get(answerHref("/admin/insights", new URLSearchParams(), "track car", track.result), manager);
+  expect("insight: cards for a vague question say why each car fits", cardsPage.status === 200 && cardsPage.body.includes("Fits your question"));
+  // Facts about the car ("RWD", "under $200,000") are met by the car, so buyers of fitting cars count even if they never said "RWD".
+  const rwd = await ask("Find customers who wanted an rwd performance car under $200,000 but never purchased");
+  expect("insight: a vague question with car facts still finds the buyers of fitting cars", rwd.result.count > 0, `${rwd.result.count}: ${rwd.understoodAs.join(", ")}`);
+  const truck = await ask("a work truck");
+  expect("insight: a work truck is read as trucks and finds a truck buyer",
+    (truck.fits?.length ?? 0) > 0 && truck.fits!.every((fit) => fit.why.includes("Truck")) && truck.result.customers.some((customer) => customer.name === "Tunde Adeyemi"),
+    truck.result.customers.map((customer) => customer.name).join(", "));
   const chevys = await ask("Find customers interested in Chevrolets under $100,000");
   expect("insight: a brand question's best matches are that brand", chevys.result.customers.every((customer) => !customer.bestMatch || customer.bestMatch.label.includes("Chevrolet")),
     chevys.result.customers.map((customer) => customer.bestMatch?.label).join(", "));
@@ -335,7 +354,7 @@ async function ownershipReviewChecks(otherDealershipManager: string) {
   const northside = await sessionCookie("manager@northside.demo");
   const review = (await admin.from("ownership_reviews").select("id, record_id").eq("dealership_id", "00000000-0000-4000-8000-000000000002").is("resolved_at", null).single()).data!;
   const nadia = (await admin.from("users").select("id").eq("email", "nadia@northside.demo").single()).data!;
-  const grace = (await admin.from("users").select("id").eq("email", "manager@deadstock.demo").single()).data!;
+  const grace = (await admin.from("users").select("id").eq("email", "manager@icarus.demo").single()).data!;
 
   expect("the two-manager dealership's board asks for an owner", (await get("/admin/board", northside)).body.includes("1 record from a former salesperson needs an owner."));
   expect("another dealership cannot see or assign the review",
@@ -388,7 +407,7 @@ async function portalChecks(manager: string) {
   const { createClient } = await import("@supabase/supabase-js");
   const admin = createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   const demo = "00000000-0000-4000-8000-000000000001";
-  const customer = await sessionCookie("james@deadstock.demo");
+  const customer = await sessionCookie("james@icarus.demo");
   const james = (await admin.from("customers").select("id").eq("dealership_id", demo).eq("last_name", "Miller").single()).data!;
 
   expect("signed-out visitor can open the sign-up page", (await get("/signup")).body.includes("Create account"));
@@ -525,7 +544,7 @@ async function main() {
   expect("signed-out visitor is redirected to /login", signedOut.status === 307 && signedOut.location.endsWith("/login"));
   expect("login page renders", (await get("/login")).body.includes("Sign in as a dealership manager or as a customer"));
 
-  const manager = await sessionCookie("manager@deadstock.demo");
+  const manager = await sessionCookie("manager@icarus.demo");
   for (const path of STAFF_ROUTES) {
     const page = await get(path, manager);
     const crashed = page.body.includes("Something went wrong") || page.body.includes("Application error");
@@ -545,7 +564,7 @@ async function main() {
 
   let formerRefused = false;
   try {
-    await sessionCookie("maya@deadstock.demo");
+    await sessionCookie("maya@icarus.demo");
   } catch {
     formerRefused = true;
   }

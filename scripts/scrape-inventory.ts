@@ -16,7 +16,7 @@ import { normalizeBodyType, normalizeDrivetrain } from "@/lib/matching/normalize
 import type { ScrapedVehicle } from "./seed/data/types";
 
 const SITE = "https://www.augustmotorcars.com";
-const USER_AGENT = "Mozilla/5.0 (compatible; deadstock-demo-inventory/1.0)";
+const USER_AGENT = "Mozilla/5.0 (compatible; icarus-demo-inventory/1.0)";
 const PAUSE_MS = 1200;
 const OUTPUT = path.join(process.cwd(), "scripts/seed/data/inventory.json");
 

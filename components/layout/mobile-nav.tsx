@@ -18,7 +18,7 @@ export function MobileNav() {
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="w-64 bg-sidebar p-4 text-sidebar-foreground">
-        <SheetTitle className="px-3 pb-4 font-heading text-xl font-semibold uppercase tracking-[0.3em]">Deadstock</SheetTitle>
+        <SheetTitle className="px-3 pb-4 font-heading text-xl font-semibold uppercase tracking-[0.3em]">Icarus</SheetTitle>
         <NavLinks onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>

@@ -51,3 +51,20 @@ export const SIMILARITY_RANGE = { min: 0.25, max: 0.6 } as const;
 
 /** Fuzzy name matching (pg_trgm): a typed word maps to a make or model only above this similarity and this far ahead of the runner-up. */
 export const FUZZY_MATCH = { minSimilarity: 0.4, minMargin: 0.05 } as const;
+
+/** Bands used to derive vehicle traits (lib/matching/traits.ts) from year, price and mileage. */
+export const TRAIT_BANDS = {
+  /** A vehicle this many model years old or newer is "modern". */
+  modernYears: 5,
+  price: [
+    { id: "price_under_50k", label: "Under $50,000", min: 0, max: 50_000 },
+    { id: "price_50k_150k", label: "$50,000–$150,000", min: 50_000, max: 150_000 },
+    { id: "price_150k_500k", label: "$150,000–$500,000", min: 150_000, max: 500_000 },
+    { id: "price_over_500k", label: "Over $500,000", min: 500_000, max: Number.POSITIVE_INFINITY },
+  ],
+  lowMileage: 10_000,
+  highMileage: 100_000,
+} as const;
+
+/** A vehicle counts as what a vague question describes when it meets this share of the checkable reading. */
+export const READING_FIT = { min: 0.6 } as const;

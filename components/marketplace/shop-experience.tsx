@@ -73,7 +73,7 @@ export function ShopExperience() {
     <main className="min-h-screen bg-background">
       <header className="border-b">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 sm:px-8">
-          <Link href="/shop" className="font-heading text-lg font-semibold uppercase tracking-[0.3em]">Deadstock</Link>
+          <Link href="/shop" className="font-heading text-lg font-semibold uppercase tracking-[0.3em]">Icarus</Link>
           <div className="flex items-center gap-2 text-sm">
             <ThemeToggle />
             <Link href="/login" className="rounded-md px-3 py-2 font-medium text-muted-foreground hover:text-foreground">Sign in</Link>

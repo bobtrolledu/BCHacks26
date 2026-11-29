@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Enums, Tables } from "@/types/database";
+import { deriveVehicleTraits, traitLabel } from "@/lib/matching/traits";
 import { embeddingModel, embedTexts } from "./openai";
 
 type Db = SupabaseClient<Database>;
@@ -41,8 +42,20 @@ export function vehicleEmbeddingText(vehicle: Tables<"vehicles">): string {
     `${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.trim ?? ""}`.trim(),
     `${vehicle.body_type}, ${vehicle.drivetrain}, ${vehicle.fuel_type}${vehicle.engine ? `, ${vehicle.engine}` : ""}`,
     vehicle.features.length ? `Features: ${vehicle.features.join(", ")}` : "",
+    // The same trait words vague questions are read as, so meaning search speaks the catalogue's language.
+    mechanicalTraits(vehicle),
     vehicle.description ?? "",
   ].filter(Boolean).join(". ");
+}
+
+/** Engine, fuel, transmission and trim traits as words ("Traits: Twin-turbo engine, Premium fuel"). */
+function mechanicalTraits(vehicle: Tables<"vehicles">): string {
+  const { traits } = deriveVehicleTraits({
+    year: vehicle.year, model: vehicle.model, trim: vehicle.trim, engine: vehicle.engine, bodyType: vehicle.body_type, drivetrain: vehicle.drivetrain,
+    fuelType: vehicle.fuel_type, transmission: vehicle.transmission, price: Number(vehicle.price), mileage: vehicle.mileage,
+  });
+  const words = [...traits.keys()].filter((id) => !/^(body_|drive_|price_)|^(modern|classic|low_mileage|high_mileage)$/.test(id)).map(traitLabel);
+  return words.length ? `Traits: ${words.join(", ")}` : "";
 }
 
 /** Text that represents a customer's current wishes for semantic matching. */

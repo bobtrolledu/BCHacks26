@@ -22,7 +22,7 @@ async function TopBarContent() {
   return (
     <>
       <MobileNav />
-      <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em] md:hidden">Deadstock</span>
+      <span className="font-heading text-lg font-semibold uppercase tracking-[0.3em] md:hidden">Icarus</span>
       <div className="ml-auto flex items-center gap-1">
         <ThemeToggle />
         <NotificationBell

@@ -4,6 +4,7 @@ import {
 } from "@/lib/matching/normalize";
 import { parseBudget, parseVehicleYears, readPreferences } from "@/lib/matching/read-text";
 import type { RawSearchCriteria } from "@/lib/ai/schemas";
+import { describeReading, type ReadingTrait } from "@/lib/matching/traits";
 
 export type SearchIntent = RawSearchCriteria["intent"];
 
@@ -11,6 +12,10 @@ export type SearchIntent = RawSearchCriteria["intent"];
 export interface SearchCriteria {
   intent: SearchIntent;
   semanticQuery: string;
+  /** A vague question ("track car") read as traits the dealership's cars actually have. It ranks vehicles; it never filters customers on its own. */
+  reading: ReadingTrait[];
+  /** Words of a vague question that no recorded trait captures ("lightweight"). */
+  ungrounded: string[];
   keywords: string[];
   makes: string[];
   models: string[];
@@ -33,15 +38,24 @@ export interface SearchCriteria {
 export type { Vocabulary } from "@/lib/matching/read-text";
 
 const validYear = (year: number | null) => (year !== null && year >= 1900 && year <= 2100 ? Math.round(year) : null);
+/** The distinctive words of a question: four letters or more, not a stopword. */
+const questionWords = (query: string) => cleanText(query).split(" ").filter((word) => word.length > 3 && !STOPWORDS.has(word));
 const unique = <T,>(values: T[]) => [...new Set(values)];
 const present = <T,>(value: T | null): value is T => value !== null;
 
 /** Converts raw model output into standard values, dropping anything unrecognized. */
-export function normalizeCriteria(raw: RawSearchCriteria, query: string): SearchCriteria {
+export function normalizeCriteria(raw: RawSearchCriteria, query: string, allowedTraits: ReadonlySet<string> = new Set()): SearchCriteria {
   return {
     intent: raw.intent,
     semanticQuery: raw.semantic_query.trim() || query,
-    keywords: unique(raw.keywords.map((keyword) => keyword.trim()).filter((keyword) => keyword.length > 1)).slice(0, 6),
+    // Only traits that exist in stock survive: anything else the model returned is dropped, never guessed at.
+    reading: [...new Map(raw.reading.filter((pick) => allowedTraits.has(pick.trait)).map((pick) => [pick.trait, pick])).values()].slice(0, 8),
+    ungrounded: unique(raw.ungrounded.map((word) => word.trim()).filter(Boolean)).slice(0, 5),
+    keywords: unique([
+      ...raw.keywords.map((keyword) => keyword.trim()).filter((keyword) => keyword.length > 1),
+      // A vague question's own words are searched too, so "track car" always finds "It's mainly for track days".
+      ...(raw.reading.some((pick) => allowedTraits.has(pick.trait)) ? questionWords(query) : []),
+    ]).slice(0, 8),
     makes: unique(raw.makes.map(normalizeMake)),
     models: unique(raw.models.map(normalizeFreeText).filter(Boolean)),
     bodyTypes: unique(raw.body_types.map(normalizeBodyType).filter(present)),
@@ -99,6 +113,8 @@ export function parseQueryWithRules(query: string, vocabulary: { makes: string[]
   return {
     intent,
     semanticQuery: query.trim(),
+    reading: [],
+    ungrounded: [],
     keywords: unique([...models, ...keywords]).slice(0, 6),
     makes: unique(makes.map(normalizeMake)),
     models: unique(models),
@@ -130,6 +146,8 @@ export function hasStructuredFilters(criteria: SearchCriteria): boolean {
 /** Plain-language list of how the question was understood, shown to the user. */
 export function describeCriteria(criteria: SearchCriteria): string[] {
   const parts: string[] = [];
+  // Saved questions from before readings existed have no such field.
+  if (criteria.reading?.length) parts.push(`Read as: ${describeReading(criteria.reading)}`);
   if (criteria.makes.length) parts.push(`Brand: ${criteria.makes.join(" or ")}`);
   if (criteria.models.length) parts.push(`Model: ${criteria.models.join(" or ")}`);
   if (criteria.bodyTypes.length) parts.push(`Type: ${criteria.bodyTypes.map((type) => (type === "suv" ? "SUV" : type)).join(" or ")}`);

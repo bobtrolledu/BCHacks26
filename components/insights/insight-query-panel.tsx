@@ -112,6 +112,16 @@ export function InsightQueryPanel() {
                   ? response.understoodAs.map((item) => <Badge key={item} variant="outline">{item}</Badge>)
                   : <span className="text-xs">the meaning and wording of conversations</span>}
               </div>
+              {response.fits && response.fits.length > 0 && (
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-muted-foreground">Why these cars fit ({response.fits.length})</summary>
+                  <ul className="mt-1.5 flex flex-col gap-1">
+                    {response.fits.map((fit) => (
+                      <li key={fit.vehicleId}><span className="font-medium">{fit.label}</span><span className="text-muted-foreground">: {fit.why}</span></li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {response.notes.map((note) => (
                 <p key={note} className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
                   <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />

@@ -1,6 +1,6 @@
-# CLAUDE.md (Deadstock)
+# CLAUDE.md (Icarus)
 
-Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. It finds forgotten customer conversations, works out what each customer wanted, matches them to current inventory, and turns each match into a follow-up opportunity backed by evidence.
+Icarus is an AI-powered dealership intelligence platform built for BC Hacks. It finds forgotten customer conversations, works out what each customer wanted, matches them to current inventory, and turns each match into a follow-up opportunity backed by evidence.
 
 - **Full plan:** [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). It contains the architecture decisions D1–D18, the schema, the seed scenarios S1–S11 and phases 0–8. Read the section for the current phase before starting work.
 - **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, dnd-kit (board drag-and-drop). Don't add frameworks without a written reason.
@@ -17,7 +17,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 
 ## Where things are
 
-- Build status and the decisions made during the build (D19–D42) are at the top of the implementation plan. Phase 12 (hybrid matching and the Match map) has its own plan in `docs/MATCHING_AND_MATCH_MAP_PLAN.md`.
+- Build status and the decisions made during the build (D19–D45) are at the top of the implementation plan. Phase 12 (hybrid matching and the Match map) has its own plan in `docs/MATCHING_AND_MATCH_MAP_PLAN.md`; reading vague questions as vehicle traits is in `docs/GROUNDED_QUESTIONS_PLAN.md`.
 - Every match comes from `lib/matching/service.ts` (Insights, Match map) or `computeMatches` underneath it. Don't score pairs anywhere else.
 - The demo inventory is real data in `scripts/seed/data/inventory.json`; vehicle keys in seed data and tests are stock numbers in lowercase.
 - The demo walkthrough is in [docs/DEMO.md](docs/DEMO.md).
@@ -38,7 +38,7 @@ Deadstock is an AI-powered dealership intelligence platform built for BC Hacks. 
 The repo will receive an AI-assisted technical review in six areas. Every change must hold up against all six.
 
 ### 1. Documentation: a README with setup steps
-- Keep `README.md` current with: what Deadstock is, prerequisites, env vars (pointing to `.env.example`), install/migrate/seed/run commands, test commands, and a short architecture overview.
+- Keep `README.md` current with: what Icarus is, prerequisites, env vars (pointing to `.env.example`), install/migrate/seed/run commands, test commands, and a short architecture overview.
 - Whenever an env var, script or setup step is added, update `README.md` and `.env.example` in the same change.
 - Give exported functions in `lib/` a one-line doc comment that says what the function does, not how. Explain non-obvious logic (scoring, aggregation, RLS) in comments at the point where it happens.
 
@@ -82,6 +82,6 @@ The repo will receive an AI-assisted technical review in six areas. Every change
 
 Keep this list in sync with `package.json`.
 
-`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types` · `npm run seed` · `npm run scrape:inventory` · `npm run verify:db` · `npm run smoke` · `npm run test:e2e` · `npm run check:ai` · `npm run process:all` · `npm run eval:extraction` · `npm run embed:missing` · `npm run compare:matching`
+`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npm test` · `npm run db:push` · `npm run db:types` · `npm run seed` · `npm run scrape:inventory` · `npm run verify:db` · `npm run smoke` · `npm run test:e2e` · `npm run check:ai` · `npm run process:all` · `npm run eval:extraction` · `npm run eval:vague` · `npm run embed:missing` · `npm run compare:matching`
 
 Scripts that import `lib/` code run through `tsx --conditions=react-server` so `server-only` modules load. The Supabase CLI targets a local database unless `--remote` is passed.
