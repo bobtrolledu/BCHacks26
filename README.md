@@ -14,6 +14,7 @@ The app has two sides, and each is kept deliberately small.
 
 - **Board** (home page): every open lead as a card in its stage: Dormant, New, Interested, Follow-up Required, In talks. Choose **Sold** on a card to record the purchase and take it off the board. Drag a card to another column to move it; the change is saved at once and put back if saving fails. Keyboard users pick a card up with space and move it with the arrow keys, or use the stage dropdown on the card.
 - **Insights**: ask a question in plain language (or pick an example); nothing is shown until you do. The answer appears as customer–vehicle cards from the matching engine: buyer, vehicle photo, price and one line on why it fits. Each card has one action, "Open opportunity" (status, full reasons and the customer's own words) or "Create opportunity" (repeat clicks never make a second one). Words about the vehicles narrow the answer: "vintage cars with the most matches" ranks only cars 30 or more years old, and "customers interested in Chevrolets" shows only Chevrolet matches. Vague questions ("track car", "a work truck") are read as traits the cars actually record (twin-turbo engine, premium fuel, manual, performance trim, coupe…), worked out from each listing's engine, trim and transmission text. "Understood as" shows the reading and how many cars fit, and "Why these cars fit" and a "Fits your question" line on each card quote the listing words behind each one. Facts about the car in the same question ("RWD under $200,000") are met by the car, so buyers of fitting cars count even if they never said them. Words no recorded trait captures are named instead of guessed at. Filter the answer by customer, vehicle, fit, budget, aging stock, ready-to-buy customers, and whether anyone has acted yet; save questions to re-run.
+- **New matches**: every customer–vehicle match as it is found, newest first, with what caused it: a vehicle added to inventory, or a customer signing up or changing what they want in the portal. Each card shows the fit in words, the reasons and the customer's own words, and opens the customer or saves the match as an opportunity. The page refreshes itself every 10 seconds, highlights matches newer than your last visit, and the sidebar shows how many you have not seen. Strong matches are also saved as opportunities and announced in the bell.
 - **Match map**: the same matches as Insights, drawn as connections, in three views. *Per customer* (the default) puts one customer against every vehicle in stock: their matches joined by lines, vehicles that came close and what fell short, and every other vehicle with the one reason it was ruled out. *All matches* shows customers and vehicles in two columns with a line for each match (a dozen of each at a time, with **Show more**). *Vector map* places embedded customer profiles and vehicles by meaning, with lines to their matches when one is selected; it shows how many still need an embedding until `npm run embed:missing` has run. Choosing a customer, vehicle or line opens the explanation and the same opportunity action as Insights; the selection is kept in the address so a reload or a shared link shows the same thing.
 - **Customers**: one list with what each customer wants, last contact and stage (editable in place). A customer's page shows their preferences, each linked to the quote it came from, matching vehicles and the full conversation history, never altered. "Find by what they said" searches customers in plain language with evidence.
 - **Inventory**: vehicle cards, oldest first: photo, year, make and model, price, availability (editable) and the customers each one suits. Add vehicles one at a time or by CSV.
@@ -49,7 +50,7 @@ Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · sha
    npm install
    ```
 
-2. Create your local env file and fill it in. `.env.example` explains each variable.
+2. Create your local env file and fill it in. `.env.example` explains each variable. `DEMO_ARRIVALS=true` turns on the Inventory page's **Demo arrivals** button (invented vehicles for the live demo); leave it `false` otherwise.
 
    ```bash
    cp .env.example .env.local
@@ -126,10 +127,11 @@ lib/db/           Typed queries for pages
 lib/validation/   Zod schemas for API input and CSV rows
 lib/ai/           OpenAI wrapper, prompts, extraction validation, embeddings, summaries
 lib/profile/      Deterministic profile aggregation from stored preferences
-lib/matching/     Deterministic matching engine: normalization, weights, scoring, explanations
+lib/matching/     Deterministic matching engine: normalization, weights, scoring, explanations, recording new matches
 lib/search/       Hybrid search: structured filters, vectors and keywords
 lib/insights/     Proactive insights, demand gaps, manager questions, saved insights
-lib/automations/  Rule-based automation engine
+lib/automations/  Rule-based automation engine, including matching a customer when they save the portal form
+lib/demo/         Prepared demo arrivals (shown only when DEMO_ARRIVALS=true)
 lib/portal/       Customer portal: the preferences form, turning answers into quoted preferences, and the portal's data access
 lib/marketplace/  Public shop page: the visitor's profile and recommendations for someone with no account
 scripts/          Seed data, database checks, smoke test, AI batch and evaluation

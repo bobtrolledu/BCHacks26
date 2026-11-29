@@ -13,6 +13,8 @@ export const serverEnvSchema = z.object({
   OPENAI_CHAT_MODEL: z.string().min(1),
   OPENAI_EMBEDDING_MODEL: z.string().min(1).default("text-embedding-3-small"),
   CRON_SECRET: z.string().min(16),
+  /** Shows the "Demo arrivals" panel on Inventory. Off unless set to "true", because those vehicles are invented. */
+  DEMO_ARRIVALS: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

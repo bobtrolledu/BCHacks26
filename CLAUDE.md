@@ -4,7 +4,7 @@ Icarus is an AI-powered dealership intelligence platform built for BC Hacks. It 
 
 - **Full plan:** [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). It contains the architecture decisions D1–D18, the schema, the seed scenarios S1–S11 and phases 0–8. Read the section for the current phase before starting work.
 - **Stack:** Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase (Postgres, pgvector, Auth, RLS), OpenAI, Zod, dnd-kit (board drag-and-drop). Don't add frameworks without a written reason.
-- **Two sides:** the staff app, for managers only (sidebar: Board, Insights, Match map, Customers, Inventory, Alerts, Automations; Board and Insights must stay first) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
+- **Two sides:** the staff app, for managers only (sidebar: Board, Insights, New matches, Match map, Customers, Inventory, Alerts, Automations; Board and Insights must stay first) and the customer side (`/shop` is public; `/portal/*` is for car buyers who sign up at `/signup`). Keep both small: a new page needs a reason an existing page cannot serve.
 
 ## Next.js 16 notes
 
@@ -17,8 +17,8 @@ Icarus is an AI-powered dealership intelligence platform built for BC Hacks. It 
 
 ## Where things are
 
-- Build status and the decisions made during the build (D19–D45) are at the top of the implementation plan. Phase 12 (hybrid matching and the Match map) has its own plan in `docs/MATCHING_AND_MATCH_MAP_PLAN.md`; reading vague questions as vehicle traits is in `docs/GROUNDED_QUESTIONS_PLAN.md`.
-- Every match comes from `lib/matching/service.ts` (Insights, Match map) or `computeMatches` underneath it. Don't score pairs anywhere else.
+- Build status and the decisions made during the build (D19–D49) are at the top of the implementation plan. Phase 12 (hybrid matching and the Match map) has its own plan in `docs/MATCHING_AND_MATCH_MAP_PLAN.md`; reading vague questions as vehicle traits is in `docs/GROUNDED_QUESTIONS_PLAN.md`.
+- Every match comes from `lib/matching/service.ts` (Insights, Match map) or `computeMatches` underneath it. Don't score pairs anywhere else. Matches found by an event (vehicle added, portal answers) are recorded through `lib/matching/record.ts` for the New matches page.
 - The demo inventory is real data in `scripts/seed/data/inventory.json`; vehicle keys in seed data and tests are stock numbers in lowercase.
 - The demo walkthrough is in [docs/DEMO.md](docs/DEMO.md).
 - `npm run smoke` changes data. Use `npm run test:e2e`, which reseeds before and after.

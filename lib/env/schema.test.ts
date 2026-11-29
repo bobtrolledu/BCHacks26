@@ -32,5 +32,12 @@ describe("parseEnv", () => {
       CRON_SECRET: "0123456789abcdef",
     });
     expect(env.OPENAI_EMBEDDING_MODEL).toBe("text-embedding-3-small");
+    expect(env.DEMO_ARRIVALS).toBe(false);
+  });
+
+  it("turns demo arrivals on only for the exact value true", () => {
+    const base = { SUPABASE_SERVICE_ROLE_KEY: "service", OPENAI_API_KEY: "key", OPENAI_CHAT_MODEL: "model", CRON_SECRET: "0123456789abcdef" };
+    expect(parseEnv(serverEnvSchema, { ...base, DEMO_ARRIVALS: "true" }).DEMO_ARRIVALS).toBe(true);
+    expect(() => parseEnv(serverEnvSchema, { ...base, DEMO_ARRIVALS: "yes" })).toThrow(EnvError);
   });
 });

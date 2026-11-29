@@ -95,11 +95,12 @@ export async function listPortalMakes(customer: PortalCustomer): Promise<string[
 /**
  * Saves the portal form as an inbound message from the customer, with one
  * preference per answer (ticked or written in their own words), then rebuilds
- * their profile and its embedding. The message is kept
+ * their profile and its embedding. Reports whether this was the customer's first
+ * answer, which the caller uses to announce a new customer. The message is kept
  * forever like any conversation; the customer's earlier portal answers are
  * replaced, while anything staff recorded from other conversations is untouched.
  */
-export async function savePortalPreferences(customer: PortalCustomer, form: PortalPreferences): Promise<void> {
+export async function savePortalPreferences(customer: PortalCustomer, form: PortalPreferences): Promise<{ firstSave: boolean }> {
   const db = createAdminClient();
   const stock = await db.from("vehicles").select("make, model").eq("dealership_id", customer.dealershipId);
   if (stock.error) throw new Error(`Could not load the inventory: ${stock.error.message}`);
@@ -155,6 +156,31 @@ export async function savePortalPreferences(customer: PortalCustomer, form: Port
     if (!(error instanceof AiError)) throw error;
     console.error("[portal.embed]", error.message);
   }
+  return { firstSave: previous.data.length === 0 };
+}
+
+/** Who hears about a portal customer: their owner, or every manager when nobody owns the customer yet. */
+async function staffRecipients(dealershipId: string, assignedUserId: string | null): Promise<string[]> {
+  if (assignedUserId) return [assignedUserId];
+  const managers = await createAdminClient().from("users").select("id").eq("dealership_id", dealershipId).eq("role", "manager");
+  if (managers.error) throw new Error(`Could not notify staff: ${managers.error.message}`);
+  return managers.data.map((manager) => manager.id);
+}
+
+/**
+ * Tells staff that a customer created a portal account. Sent once per customer;
+ * their matches follow in a separate message once they say what they want.
+ */
+export async function notifyNewCustomer(customer: { id: string; dealershipId: string; name: string; assignedUserId: string | null }): Promise<void> {
+  const recipients = await staffRecipients(customer.dealershipId, customer.assignedUserId);
+  if (recipients.length === 0) return;
+  const { error } = await createAdminClient().from("notifications").insert(recipients.map((userId) => ({
+    dealership_id: customer.dealershipId, user_id: userId, type: "new_customer",
+    title: `New customer: ${customer.name} signed up`,
+    body: "They created an account in the customer portal. Their matches appear on New matches once they say what they want.",
+    link: `/customers/${customer.id}`, dedupe_key: `signup:${customer.id}`,
+  })));
+  if (error && error.code !== "23505") throw new Error(`Could not notify staff: ${error.message}`);
 }
 
 export type ContactRequestResult = { ok: true; alreadyRequested: boolean } | { ok: false; reason: "not_found" };
@@ -192,13 +218,7 @@ export async function requestContact(customer: PortalCustomer, vehicleId: string
   });
   if (message.error) throw new Error(`Could not record your request: ${message.error.message}`);
 
-  // Tell the customer's owner, or every manager when nobody owns the customer yet.
-  let recipients = customer.assignedUserId ? [customer.assignedUserId] : [];
-  if (recipients.length === 0) {
-    const managers = await db.from("users").select("id").eq("dealership_id", customer.dealershipId).eq("role", "manager");
-    if (managers.error) throw new Error(`Could not notify staff: ${managers.error.message}`);
-    recipients = managers.data.map((manager) => manager.id);
-  }
+  const recipients = await staffRecipients(customer.dealershipId, customer.assignedUserId);
   if (recipients.length > 0) {
     const notified = await db.from("notifications").insert(recipients.map((userId) => ({
       dealership_id: customer.dealershipId, user_id: userId, type: "portal_interest",

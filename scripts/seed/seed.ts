@@ -199,7 +199,8 @@ async function main() {
   check("insert automations", await db.from("automations").insert([
     {
       dealership_id: DEMO_DEALERSHIP.id, template: "new_inventory_match", name: "New inventory match",
-      description: "When a vehicle is added, create opportunities for customers who match it.", config: { minScore: 80 },
+      description: "When a vehicle is added or a customer says what they want, record the matches on New matches and create opportunities for strong ones.",
+      config: { minScore: 80, feedMinScore: 65, customerMinScore: 65 },
     },
     {
       dealership_id: DEMO_DEALERSHIP.id, template: "dormant_lead_recovery", name: "Dormant lead recovery",

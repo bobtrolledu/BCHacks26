@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { activeHref, navItems } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { UnseenMatchesBadge } from "./unseen-matches-badge";
 
 /** Staff navigation: one flat list. */
 export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -25,6 +26,7 @@ export function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             >
               <Icon className="size-4" aria-hidden />
               {label}
+              {href === "/admin/matches" && <UnseenMatchesBadge onPage={current === href} />}
             </Link>
           </li>
         ))}

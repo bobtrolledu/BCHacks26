@@ -835,6 +835,107 @@ export type Database = {
         }
         Relationships: []
       }
+      match_events: {
+        Row: {
+          created_at: string
+          customer_id: string
+          dealership_id: string
+          evidence_quote: string | null
+          id: string
+          opportunity_id: string | null
+          reasons: string[]
+          score: number
+          trigger: Database["public"]["Enums"]["match_trigger"]
+          vehicle_id: string
+        }
+        Insert: {
+          created_at?: string
+          customer_id: string
+          dealership_id: string
+          evidence_quote?: string | null
+          id?: string
+          opportunity_id?: string | null
+          reasons?: string[]
+          score: number
+          trigger: Database["public"]["Enums"]["match_trigger"]
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          dealership_id?: string
+          evidence_quote?: string | null
+          id?: string
+          opportunity_id?: string | null
+          reasons?: string[]
+          score?: number
+          trigger?: Database["public"]["Enums"]["match_trigger"]
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_events_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_dealership_id_fkey"
+            columns: ["dealership_id"]
+            isOneToOne: false
+            referencedRelation: "dealerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_opportunity_id_fkey"
+            columns: ["opportunity_id"]
+            isOneToOne: false
+            referencedRelation: "opportunities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_events_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_feed_reads: {
+        Row: {
+          dealership_id: string
+          seen_at: string
+          user_id: string
+        }
+        Insert: {
+          dealership_id: string
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          dealership_id?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_feed_reads_dealership_id_fkey"
+            columns: ["dealership_id"]
+            isOneToOne: false
+            referencedRelation: "dealerships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_feed_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           automation_run_id: string | null
@@ -1452,6 +1553,10 @@ export type Database = {
         | "re_engaged"
         | "converted"
         | "lost"
+      match_trigger:
+        | "vehicle_added"
+        | "customer_signed_up"
+        | "preferences_updated"
       opportunity_source:
         | "matching"
         | "automation"
@@ -1641,6 +1746,11 @@ export const Constants = {
         "re_engaged",
         "converted",
         "lost",
+      ],
+      match_trigger: [
+        "vehicle_added",
+        "customer_signed_up",
+        "preferences_updated",
       ],
       opportunity_source: [
         "matching",
