@@ -209,6 +209,11 @@ export async function saveOpportunity(
     created = true;
   }
 
+  // Match events for this pair (shown on New matches) point at the opportunity, however it was saved.
+  const linked = await db.from("match_events").update({ opportunity_id: id })
+    .eq("customer_id", record.customer.id).eq("vehicle_id", record.vehicle.id).is("opportunity_id", null);
+  if (linked.error) throw new Error(`Could not link match events: ${linked.error.message}`);
+
   const evidence = result.reasons
     .filter((reason) => reason.conversationId && reason.excerpt)
     .map((reason) => ({

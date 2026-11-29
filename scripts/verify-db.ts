@@ -109,7 +109,7 @@ async function main() {
   expect("other dealership's customer is invisible", (tenantLeak.data ?? []).length === 0);
 
   const james = await manager.from("customers")
-    .select("id, status, customer_profiles(summary, budget_max, preferred_makes, preferred_body_types, preferred_drivetrains, excluded_body_types, trade_in, purchase_timeline), conversations(id, occurred_at), customer_preferences(id, evidence_quote, conversation_id)")
+    .select("id, dealership_id, status, customer_profiles(summary, budget_max, preferred_makes, preferred_body_types, preferred_drivetrains, excluded_body_types, trade_in, purchase_timeline), conversations(id, occurred_at), customer_preferences(id, evidence_quote, conversation_id)")
     .eq("first_name", "James").eq("last_name", "Miller").single();
   if (james.error) throw new Error(`James: ${james.error.message}`);
   const profile = Array.isArray(james.data.customer_profiles) ? james.data.customer_profiles[0] : james.data.customer_profiles;
@@ -157,6 +157,23 @@ async function main() {
     (await count(otherTenant, "conversations")) === 1 && (await count(otherTenant, "vehicles")) === 1 && (await count(otherTenant, "opportunities")) === 0);
   const crossWrite = await otherTenant.from("customers").update({ first_name: "Hacked" }).eq("id", james.data.id).select("id");
   expect("the other dealership cannot modify this dealership's customers", (crossWrite.data ?? []).length === 0);
+
+  // Match events (the New matches feed) and each manager's "last seen" marker stay inside their dealership.
+  const someVehicle = await manager.from("vehicles").select("id").limit(1).single();
+  const probe = await manager.from("match_events").insert({
+    dealership_id: james.data.dealership_id, customer_id: james.data.id, vehicle_id: someVehicle.data!.id, trigger: "preferences_updated", score: 70,
+  }).select("id").single();
+  expect("a manager can record a match event for their dealership", !probe.error, probe.error?.message);
+  expect("the other dealership sees none of this dealership's match events", (await count(otherTenant, "match_events")) === 0);
+  const crossEvent = await otherTenant.from("match_events").insert({
+    dealership_id: james.data.dealership_id, customer_id: james.data.id, vehicle_id: someVehicle.data!.id, trigger: "customer_signed_up", score: 90,
+  });
+  expect("the other dealership cannot add match events to this dealership", !!crossEvent.error);
+  if (probe.data) await manager.from("match_events").delete().eq("id", probe.data.id);
+  const managerUser = (await manager.auth.getUser()).data.user!;
+  await manager.from("match_feed_reads").upsert({ user_id: managerUser.id, dealership_id: james.data.dealership_id, seen_at: new Date().toISOString() });
+  expect("another dealership cannot read a manager's last-seen marker", (await count(otherTenant, "match_feed_reads")) === 0);
+  await manager.from("match_feed_reads").delete().eq("user_id", managerUser.id);
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`);

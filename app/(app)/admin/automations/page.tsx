@@ -16,9 +16,9 @@ export const metadata: Metadata = { title: "Automations" };
 
 const RULES: Record<Enums<"automation_template">, { trigger: string; condition: (config: Record<string, Json | undefined>) => string; action: string }> = {
   new_inventory_match: {
-    trigger: "A vehicle is added to inventory",
-    condition: (config) => `A customer matches it with a score of ${config.minScore ?? MATCH_THRESHOLDS.strong} or higher`,
-    action: "Create an opportunity and notify the customer's manager",
+    trigger: "A vehicle is added, or a customer signs up or changes what they want",
+    condition: (config) => `A match scores ${config.feedMinScore ?? MATCH_THRESHOLDS.good} or higher (opportunity at ${config.minScore ?? MATCH_THRESHOLDS.strong})`,
+    action: "Show it on New matches, save strong ones as opportunities and notify the customer's manager",
   },
   dormant_lead_recovery: {
     trigger: "Daily scheduled check",

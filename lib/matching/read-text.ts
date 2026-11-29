@@ -135,13 +135,16 @@ function findMakes(text: string, vocabulary: Vocabulary): { make: string; phrase
   const found = new Map<string, string>();
   for (const [alias, make] of Object.entries(makeAliases())) {
     if (AMBIGUOUS_BRAND_WORDS.has(alias)) continue;
+    // A plural ("Porsches", "BMWs") names the brand too; the phrase keeps the customer's spelling for the quote.
     if (padded.includes(` ${alias} `)) found.set(make, alias);
+    else if (padded.includes(` ${alias}s `)) found.set(make, `${alias}s`);
   }
   // Brands in stock that are not in the alias list (for example a regional make).
   for (const make of vocabulary.makes) {
     const cleaned = cleanText(make);
-    if (!AMBIGUOUS_BRAND_WORDS.has(cleaned) && padded.includes(` ${cleaned} `) && ![...found.keys()].some((known) => cleanText(known) === cleaned)) {
-      found.set(make, cleaned);
+    const phrase = padded.includes(` ${cleaned} `) ? cleaned : padded.includes(` ${cleaned}s `) ? `${cleaned}s` : null;
+    if (!AMBIGUOUS_BRAND_WORDS.has(cleaned) && phrase && ![...found.keys()].some((known) => cleanText(known) === cleaned)) {
+      found.set(make, phrase);
     }
   }
   return [...found].map(([make, phrase]) => ({ make, phrase }));

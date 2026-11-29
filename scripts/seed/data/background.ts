@@ -186,6 +186,9 @@ const specs: Spec[] = [
   { name: ["Lily", "Harper"], assignedTo: "maya", daysAgo: 70, channel: "email", body: "convertible", vehicles: [["Plymouth", "Prowler"]], budget: 50000, intent: "low", outcome: "dormant" },
   { name: ["Owen", "Fischer"], assignedTo: "sofia", daysAgo: 25, channel: "email", body: "convertible", vehicles: [["Porsche", "718 Spyder"]], budget: 155000, intent: "medium", outcome: "returned" },
   { name: ["Charles", "Whitmore"], assignedTo: "manager", daysAgo: 60, channel: "email", body: "coupe", vehicles: [["Porsche", "911"]], budget: 600000, intent: "medium", outcome: "waiting" },
+  // S12 new-arrival demo: dormant buyers whose cars are not in stock until a demo arrival is added on the Inventory page.
+  { name: ["Rachel", "Cohen"], assignedTo: "daniel", daysAgo: 83, channel: "email", drivetrain: "AWD", body: "sedan", vehicles: [["BMW", "M5"]], budget: 130000, useCase: "a fast family car for winter", intent: "medium", outcome: "dormant", scenario: "S12" },
+  { name: ["Mei", "Lin"], assignedTo: "maya", daysAgo: 132, channel: "email", fuel: "electric", body: "sedan", vehicles: [["Porsche", "Taycan"]], budget: 120000, useCase: "a quiet daily commute", intent: "medium", outcome: "dormant", scenario: "S12" },
 ];
 
 export const backgroundCustomers: SeedCustomer[] = specs.map((spec, index) => ({

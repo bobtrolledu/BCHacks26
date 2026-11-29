@@ -60,7 +60,7 @@ async function send(path: string, method: string, cookie: string, body?: unknown
 /** Customer directory and profile, checked against the seeded scenarios. */
 async function customerIntelligenceChecks(cookie: string) {
   const list = await get("/customers", cookie);
-  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 45"));
+  expect("directory lists customers from the database", list.body.includes("Showing 1–15 of 47"));
 
   const search = await get("/customers?q=miller", cookie);
   const jamesId = search.body.match(/\/customers\/([0-9a-f-]{36})/)?.[1];
@@ -444,6 +444,21 @@ async function portalChecks(manager: string) {
   expect("staff see the portal message in the conversation history",
     (await get(`/customers/${james.id}`, manager)).body.includes("Customer portal: what I am looking for"));
 
+  // Saving the portal form matches the customer against stock in the background and records the matches for the New matches page.
+  let customerRun: { status: string; items_created: number } | null = null;
+  for (let attempt = 0; attempt < 30 && !customerRun; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const runs = await admin.from("automation_runs").select("status, items_created").eq("trigger", "event").eq("trigger_ref", `customer:${james.id}`);
+    customerRun = runs.data?.[0] ?? null;
+  }
+  expect("saving the portal form runs matching for that customer", customerRun?.status === "success", JSON.stringify(customerRun));
+  const customerEvents = await admin.from("match_events").select("trigger, score").eq("customer_id", james.id).neq("trigger", "vehicle_added");
+  expect("the customer's matches are recorded as match events, good or better",
+    !!customerEvents.data?.length && customerEvents.data.every((row) => row.score >= 65), `${customerEvents.data?.length} events`);
+  const matchNotice = await admin.from("notifications").select("title, link").eq("dealership_id", demo).eq("type", "new_match").eq("link", "/admin/matches");
+  expect("the manager is told about the customer's matches", !!matchNotice.data?.some((row) => row.title.includes("James Miller")));
+  expect("the New matches page lists the customer's match", (await get("/admin/matches", manager)).body.includes("James Miller"));
+
   const c63 = (await admin.from("vehicles").select("id").eq("dealership_id", demo).eq("stock_number", "AU-2400").single()).data!;
   const first = await send("/api/portal/interest", "POST", customer, { vehicleId: c63.id });
   expect("customer can ask to be contacted about a vehicle", first.status === 200 && first.json?.alreadyRequested === false);
@@ -523,6 +538,9 @@ async function automationChecks(manager: string) {
   const autoOpportunity = await admin.from("opportunities").select("source, customers(last_name)").eq("vehicle_id", String(added.json?.id));
   expect("the triggered run created an opportunity for James Miller",
     !!autoOpportunity.data?.some((row) => row.source === "automation" && row.customers.last_name === "Miller"));
+  const arrivalEvents = await admin.from("match_events").select("trigger, opportunity_id").eq("vehicle_id", String(added.json?.id));
+  expect("the arrival is recorded on the New matches feed", !!arrivalEvents.data?.some((row) => row.trigger === "vehicle_added" && row.opportunity_id !== null));
+  expect("the New matches page shows the arrival", (await get("/admin/matches?trigger=vehicle_added", manager)).body.includes("arrived in stock"));
 
   const history = await get("/admin/automations", manager);
   expect("run history logs manual, skipped and event runs", history.body.includes("run by hand") && history.body.includes("Skipped") && history.body.includes("triggered by an event") && !history.body.includes("<table"));
@@ -537,7 +555,7 @@ async function automationChecks(manager: string) {
   expect("scheduled work never crosses dealerships", (leaked.data ?? []).every((row) => row.customers.dealership_id !== demo));
 }
 
-const STAFF_ROUTES = ["/admin/board", "/admin/insights", "/admin/match-map", "/admin/match-map?view=all", "/admin/match-map?view=vectors", "/customers", "/customers/search", "/customers/alerts", "/admin/inventory", "/admin/automations"];
+const STAFF_ROUTES = ["/admin/board", "/admin/insights", "/admin/matches", "/admin/matches?trigger=vehicle_added&tier=strong", "/admin/match-map", "/admin/match-map?view=all", "/admin/match-map?view=vectors", "/customers", "/customers/search", "/customers/alerts", "/admin/inventory", "/admin/automations"];
 
 async function main() {
   const signedOut = await get("/customers");
@@ -558,8 +576,8 @@ async function main() {
   expect("signed-in user is redirected away from /login", (await get("/login", manager)).status === 307);
 
   const nav = (await get("/customers", manager)).body;
-  const order = ["/admin/board", "/admin/insights", "/admin/match-map", "/customers", "/admin/inventory", "/customers/alerts", "/admin/automations"].map((href) => nav.indexOf(`href="${href}"`));
-  expect("sidebar order is Board, Insights, Match map, Customers, Inventory, Alerts, Automations", order.every((index, position) => index > -1 && (position === 0 || index > order[position - 1])), order.join(","));
+  const order = ["/admin/board", "/admin/insights", "/admin/matches", "/admin/match-map", "/customers", "/admin/inventory", "/customers/alerts", "/admin/automations"].map((href) => nav.indexOf(`href="${href}"`));
+  expect("sidebar order is Board, Insights, New matches, Match map, Customers, Inventory, Alerts, Automations", order.every((index, position) => index > -1 && (position === 0 || index > order[position - 1])), order.join(","));
   expect("no salesperson wording or Today page in the staff app", !nav.includes("Salesperson") && !nav.includes(">Today<"));
 
   let formerRefused = false;

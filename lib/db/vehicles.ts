@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { BODY_TYPES } from "@/lib/matching/normalize";
+import { toVehicleRow } from "@/lib/matching/vehicle-input";
+import type { VehicleInput } from "@/lib/validation/schemas";
 import type { Database, Tables } from "@/types/database";
 
 type Db = SupabaseClient<Database>;
@@ -40,4 +42,26 @@ export async function listVehicles(db: Db, filters: VehicleFilters): Promise<{ r
     .order("acquired_at", { ascending: true }).order("id").range(from, from + VEHICLE_PAGE_SIZE - 1);
   if (error) throw new Error(`Could not load inventory: ${error.message}`);
   return { rows: data, total: count ?? 0 };
+}
+
+export type InsertVehicleResult =
+  | { ok: true; vehicle: Tables<"vehicles"> }
+  | { ok: false; status: 400 | 409; error: string };
+
+/** Adds one vehicle to a dealership's inventory with standardized attributes. Database failures throw. */
+export async function insertVehicle(db: Db, dealershipId: string, input: VehicleInput): Promise<InsertVehicleResult> {
+  const converted = toVehicleRow(input);
+  if (!converted.ok) return { ok: false, status: 400, error: converted.error };
+  const { data, error } = await db.from("vehicles").insert({ ...converted.row, dealership_id: dealershipId }).select().single();
+  if (error?.code === "23505") return { ok: false, status: 409, error: "A vehicle with this stock number already exists." };
+  if (error) throw new Error(`Could not add the vehicle: ${error.message}`);
+  return { ok: true, vehicle: data };
+}
+
+/** Which of these stock numbers the signed-in manager's dealership already has, in any status. RLS limits the lookup to that dealership. */
+export async function existingStockNumbers(db: Db, stockNumbers: string[]): Promise<Set<string>> {
+  if (stockNumbers.length === 0) return new Set();
+  const { data, error } = await db.from("vehicles").select("stock_number").in("stock_number", stockNumbers);
+  if (error) throw new Error(`Could not check stock numbers: ${error.message}`);
+  return new Set(data.map((row) => row.stock_number).filter((value): value is string => value !== null));
 }

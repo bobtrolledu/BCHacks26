@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Car } from "lucide-react";
 import { AddVehicleDialog } from "@/components/inventory/add-vehicle-dialog";
+import { DemoArrivalsDialog } from "@/components/inventory/demo-arrivals-dialog";
 import { PotentialBuyersSheet } from "@/components/inventory/potential-buyers-sheet";
 import { VehicleStatusSelect } from "@/components/inventory/vehicle-status-select";
 import { PageHeader } from "@/components/layout/page-header";
@@ -13,7 +14,9 @@ import { VehiclePhoto } from "@/components/shared/vehicle-photo";
 import { SearchFilter, SelectFilter } from "@/components/shared/url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { AGING_DAYS, VEHICLE_PAGE_SIZE, listVehicles, vehicleFiltersSchema } from "@/lib/db/vehicles";
+import { AGING_DAYS, VEHICLE_PAGE_SIZE, existingStockNumbers, listVehicles, vehicleFiltersSchema } from "@/lib/db/vehicles";
+import { DEMO_ARRIVALS } from "@/lib/demo/arrivals";
+import { getServerEnv } from "@/lib/env/server";
 import { daysSince, formatMoney } from "@/lib/format";
 import { computeMatches } from "@/lib/matching/run";
 import { createClient } from "@/lib/supabase/server";
@@ -71,6 +74,21 @@ async function InventoryCards({ searchParams }: { searchParams: Promise<SearchPa
   );
 }
 
+/** The demo arrivals button, shown only when DEMO_ARRIVALS is on. */
+async function DemoArrivals() {
+  if (!getServerEnv().DEMO_ARRIVALS) return null;
+  const inStock = await existingStockNumbers(await createClient(), DEMO_ARRIVALS.map((arrival) => arrival.vehicle.stock_number!));
+  return (
+    <DemoArrivalsDialog
+      arrivals={DEMO_ARRIVALS.map(({ key, preparedFor, vehicle }) => ({
+        key, preparedFor, price: vehicle.price, inStock: inStock.has(vehicle.stock_number!),
+        label: `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+        detail: [vehicle.trim, vehicle.drivetrain, vehicle.fuel_type].filter(Boolean).join(" · "),
+      }))}
+    />
+  );
+}
+
 export default function InventoryPage({ searchParams }: PageProps<"/admin/inventory">) {
   return (
     <>
@@ -78,7 +96,10 @@ export default function InventoryPage({ searchParams }: PageProps<"/admin/invent
         title="Inventory"
         description="What is on the lot, oldest first. Change a vehicle's availability, or open its buyers to see who it suits."
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Suspense fallback={null}>
+              <DemoArrivals />
+            </Suspense>
             <CsvImportDialog
               endpoint="/api/vehicles/import"
               buttonLabel="Import CSV"

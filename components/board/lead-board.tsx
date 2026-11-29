@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
@@ -110,6 +110,7 @@ export function LeadBoard({ initialLeads }: { initialLeads: BoardLead[] }) {
   const [synced, setSynced] = useState(initialLeads);
   const [active, setActive] = useState<BoardLead | null>(null);
   const [, startTransition] = useTransition();
+  const dndId = useId();
 
   // New data from the server (after a save, a dropdown change or a search) replaces the local copy.
   if (initialLeads !== synced) {
@@ -152,6 +153,8 @@ export function LeadBoard({ initialLeads }: { initialLeads: BoardLead[] }) {
 
   return (
     <DndContext
+      // dnd-kit numbers its accessibility ids with a module counter, which differs between server and browser; React's id matches on both.
+      id={dndId}
       sensors={sensors}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}

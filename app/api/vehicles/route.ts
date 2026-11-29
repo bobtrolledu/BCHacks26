@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { jsonError, parseBody, requireApiUser, serverError } from "@/lib/api/respond";
+import { insertVehicle } from "@/lib/db/vehicles";
 import { afterVehiclesAdded } from "@/lib/matching/vehicle-events";
-import { toVehicleRow } from "@/lib/matching/vehicle-input";
 import { createClient } from "@/lib/supabase/server";
 import { vehicleInputSchema } from "@/lib/validation/schemas";
 
@@ -12,17 +12,13 @@ export async function POST(request: Request) {
   const body = await parseBody(request, vehicleInputSchema);
   if (!body.ok) return body.response;
 
-  const converted = toVehicleRow(body.value);
-  if (!converted.ok) return jsonError(400, converted.error);
-
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("vehicles").insert({ ...converted.row, dealership_id: auth.value.dealershipId }).select().single();
-  if (error) {
-    if (error.code === "23505") return jsonError(409, "A vehicle with this stock number already exists.");
+  try {
+    const result = await insertVehicle(supabase, auth.value.dealershipId, body.value);
+    if (!result.ok) return jsonError(result.status, result.error);
+    after(() => afterVehiclesAdded(supabase, [result.vehicle]));
+    return NextResponse.json({ id: result.vehicle.id }, { status: 201 });
+  } catch (error) {
     return serverError("vehicles.insert", error);
   }
-
-  after(() => afterVehiclesAdded(supabase, [data]));
-  return NextResponse.json({ id: data.id }, { status: 201 });
 }

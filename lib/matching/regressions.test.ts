@@ -45,6 +45,21 @@ describe("brand names", () => {
   });
 });
 
+describe("plural brand names", () => {
+  it("'I love Porsches' asks for a Porsche and is shown Porsches", () => {
+    const results = shown("I love Porsches. My budget is around $200,000.");
+    expect(results.length).toBeGreaterThan(0);
+    expect(results.every((vehicle) => vehicle.make === "Porsche")).toBe(true);
+  });
+
+  it("the quote keeps the customer's own word", () => {
+    const customer = customerFromWords({ notes: "I love Porsches" }, vocabulary);
+    const make = customer.preferences.find((preference) => preference.category === "make");
+    expect(make?.normalizedValue).toBe("Porsche");
+    expect(make?.evidenceQuote).toContain("Porsches");
+  });
+});
+
 describe("budgets and years in plain words", () => {
   it("a hard limit is never exceeded", () => {
     const results = shown("A convertible. $60,000 is my hard limit.");

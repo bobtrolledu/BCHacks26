@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { CUSTOMER_ACCOUNT_TYPE } from "@/lib/auth/account-type";
+import { notifyNewCustomer } from "@/lib/portal/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -85,11 +86,18 @@ export async function signUpCustomer(_previous: SignInState, formData: FormData)
   const owner = managers.data?.length === 1 ? managers.data[0].id : null;
   const inserted = await admin.from("customers").insert({
     dealership_id: dealershipId, auth_user_id: created.data.user.id, first_name: firstName, last_name: lastName, email, assigned_user_id: owner,
-  });
+  }).select("id").single();
   if (inserted.error) {
     // Do not leave a login behind that has no customer record.
     await admin.auth.admin.deleteUser(created.data.user.id);
     return { error: "Could not create your account. Please try again." };
+  }
+
+  // The account exists either way; a failed notification is logged rather than shown to the buyer.
+  try {
+    await notifyNewCustomer({ id: inserted.data.id, dealershipId, name: `${firstName} ${lastName}`, assignedUserId: owner });
+  } catch (notifyError) {
+    console.error("[signup.notify]", notifyError instanceof Error ? notifyError.message : notifyError);
   }
 
   const supabase = await createClient();

@@ -1,9 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { vehicleSatisfiesAlert } from "@/lib/alerts/match";
-import { saveStrongMatches } from "@/lib/matching/run";
+import { recordMatches, type RecordedMatch } from "@/lib/matching/record";
+import { computeMatches, saveStrongMatches } from "@/lib/matching/run";
 import { MATCH_THRESHOLDS } from "@/lib/matching/weights";
 import type { Database, Enums } from "@/types/database";
+import { customerMatchesMessage, vehicleArrivalMessage } from "./match-messages";
 
 type Db = SupabaseClient<Database>;
 type Template = Enums<"automation_template">;
@@ -17,8 +19,10 @@ export interface AutomationTrigger {
   ref?: string;
   /** Limit a new-inventory run to these vehicles. Omit to check all inventory. */
   vehicleIds?: string[];
-  /** Limit a high-intent run to these customers. Omit to check all customers. */
+  /** Limit a run to these customers (a high-intent check, or matching after a customer saves what they want). */
   customerIds?: string[];
+  /** What caused a new-match run, recorded on each match event. Defaults to a vehicle being added. */
+  matchTrigger?: Enums<"match_trigger">;
 }
 
 export interface AutomationOutcome {
@@ -68,35 +72,74 @@ async function notify(
   throw new Error(`Could not create notification: ${error.message}`);
 }
 
-/** New inventory match: strong matches for new vehicles become opportunities, and the customer's owner is told. */
+/**
+ * New matches: runs when vehicles are added (scoped to them) or when a customer
+ * signs up or changes what they want (scoped to them). Every good-or-better
+ * match is recorded as a match event for the New matches page; strong ones also
+ * become opportunities. Settings (automation config): `minScore` for an
+ * opportunity and a vehicle-arrival notification, `feedMinScore` for the feed,
+ * and `customerMinScore` for telling the manager about a customer's matches.
+ */
 async function newInventoryMatch(context: Context): Promise<AutomationOutcome> {
   const minScore = numberSetting(context.config, "minScore", MATCH_THRESHOLDS.strong);
-  const scopes = context.trigger.vehicleIds?.length ? context.trigger.vehicleIds.map((vehicleId) => ({ vehicleId })) : [{}];
+  const feedMinScore = numberSetting(context.config, "feedMinScore", MATCH_THRESHOLDS.good);
+  const customerMinScore = numberSetting(context.config, "customerMinScore", MATCH_THRESHOLDS.good);
+  const trigger = context.trigger.matchTrigger ?? "vehicle_added";
+  const scopes = context.trigger.vehicleIds?.length ? context.trigger.vehicleIds.map((vehicleId) => ({ vehicleId }))
+    : context.trigger.customerIds?.length ? context.trigger.customerIds.map((customerId) => ({ customerId }))
+    : [{}];
 
-  let opportunities = 0;
-  let notifications = 0;
-  let alreadyExisting = 0;
+  // Only something that happened (a vehicle added, a customer's answers) is a new match for the feed. A run by hand
+  // or on a schedule re-checks everything, so it only saves strong matches as opportunities, as before (D47).
+  const recordEvents = context.trigger.type === "event";
+  const recorded: RecordedMatch[] = [];
   for (const scope of scopes) {
-    const result = await saveStrongMatches(context.db, context.dealershipId, scope, "automation", minScore);
-    alreadyExisting += result.alreadyExisting;
-    for (const match of result.created) {
-      opportunities += 1;
+    if (recordEvents) {
+      const matches = await computeMatches(context.db, { ...scope, dealershipId: context.dealershipId, minScore: Math.min(feedMinScore, minScore) });
+      recorded.push(...await recordMatches(context.db, context.dealershipId, matches, trigger, minScore));
+    } else {
+      const result = await saveStrongMatches(context.db, context.dealershipId, scope, "automation", minScore);
+      recorded.push(...result.created.map((match) => ({ match, eventId: null, opportunityId: null, opportunityCreated: true })));
+    }
+  }
+
+  let notifications = 0;
+  if (trigger === "vehicle_added") {
+    // One message per strong match: the right car arriving for a waiting customer is worth a message each time.
+    for (const { match } of recorded.filter((entry) => entry.match.result.score >= minScore)) {
       const recipient = recipientFor(context, match.customer.assignedUserId);
       if (!recipient) continue;
       const created = await notify(context, {
-        userId: recipient, type: "new_match",
-        title: `New match for ${match.customer.name}`,
-        body: `The ${match.vehicle.label} scores ${match.result.score}/100 against what they asked for.`,
-        link: `/customers/${match.customer.id}`,
-        dedupeKey: `match:${match.customer.id}:${match.vehicle.id}`,
+        userId: recipient, type: "new_match", ...vehicleArrivalMessage(match.customer.name, match.vehicle.label, match.result.score, recordEvents),
+        link: recordEvents ? "/admin/matches" : `/customers/${match.customer.id}`, dedupeKey: `match:${match.customer.id}:${match.vehicle.id}`,
+      });
+      if (created) notifications += 1;
+    }
+  } else {
+    // One message per customer, summarizing their new matches; a new buyer is worth hearing about from a good match up.
+    const byCustomer = new Map<string, RecordedMatch[]>();
+    for (const entry of recorded.filter((item) => item.match.result.score >= customerMinScore)) {
+      byCustomer.set(entry.match.customer.id, [...(byCustomer.get(entry.match.customer.id) ?? []), entry]);
+    }
+    for (const [customerId, entries] of byCustomer) {
+      const { customer } = entries[0].match;
+      const recipient = recipientFor(context, customer.assignedUserId);
+      if (!recipient) continue;
+      const ranked = entries.map(({ match }) => ({ vehicleLabel: match.vehicle.label, score: match.result.score })).sort((a, b) => b.score - a.score);
+      const created = await notify(context, {
+        userId: recipient, type: "new_match", ...customerMatchesMessage(customer.name, trigger, ranked),
+        // Keyed on an event from this run, so a later change that finds more matches is announced again.
+        link: "/admin/matches", dedupeKey: `matches:${customerId}:${entries[0].eventId ?? "run"}`,
       });
       if (created) notifications += 1;
     }
   }
-  const alertNotifications = await notifyMatchingAlerts(context);
+
+  const alertNotifications = trigger === "vehicle_added" ? await notifyMatchingAlerts(context) : 0;
+  const opportunities = recorded.filter((entry) => entry.opportunityCreated).length;
   return {
-    status: "success", itemsCreated: opportunities + alertNotifications,
-    details: { opportunities, notifications, alreadyExisting, minScore, alertNotifications },
+    status: "success", itemsCreated: recorded.length + alertNotifications,
+    details: { trigger, matchEvents: recordEvents ? recorded.length : 0, opportunities, notifications, minScore, feedMinScore, alertNotifications },
   };
 }
 
